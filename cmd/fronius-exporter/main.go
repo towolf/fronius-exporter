@@ -1,0 +1,193 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/towolf/fronius-exporter/internal/collector"
+	"github.com/towolf/fronius-exporter/internal/config"
+	"github.com/towolf/fronius-exporter/internal/modbusclient"
+	"github.com/towolf/fronius-exporter/internal/solarapi"
+)
+
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
+
+func main() {
+	cfg, err := config.Parse(os.Args[1:], os.LookupEnv, os.Stderr)
+	if err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			os.Exit(0)
+		}
+		fmt.Fprintf(os.Stderr, "configuration error: %v\n", err)
+		os.Exit(2)
+	}
+
+	logger := newLogger(cfg.LogLevel, cfg.LogFormat)
+	logger.Info("Starting fronius-exporter",
+		"version", version,
+		"commit", commit,
+		"date", date,
+		"listen_addr", cfg.ListenAddr,
+		"metrics_path", cfg.MetricsPath,
+		"modbus_enabled", cfg.Modbus.Enabled,
+		"modbus_addr", cfg.Modbus.Addr,
+		"solar_api_enabled", cfg.SolarAPI.Enabled,
+		"solar_api_url", cfg.SolarAPI.BaseURL,
+		"internal_api_enabled", cfg.InternalAPI.Enabled,
+	)
+
+	var mc *modbusclient.Client
+	if cfg.Modbus.Enabled {
+		mc, err = modbusclient.New(modbusclient.Options{
+			Addr:           cfg.Modbus.Addr,
+			Timeout:        cfg.Modbus.Timeout,
+			BaseAddress:    cfg.Modbus.BaseAddress,
+			InverterUnitID: cfg.Modbus.InverterUnitID,
+			MeterUnitIDs:   cfg.Modbus.MeterUnitIDs,
+			Logger:         logger.With("component", "modbus"),
+		})
+		if err != nil {
+			logger.Error("Failed to initialize Modbus client", "err", err)
+			os.Exit(1)
+		}
+		defer func() {
+			if err := mc.Close(); err != nil {
+				logger.Debug("Error closing Modbus client", "err", err)
+			}
+		}()
+	}
+
+	var sc *solarapi.Client
+	if cfg.SolarAPI.Enabled || cfg.InternalAPI.Enabled {
+		sc = solarapi.New(solarapi.Options{
+			BaseURL:            cfg.SolarAPI.BaseURL,
+			Timeout:            cfg.SolarAPI.Timeout,
+			FallbackInverterID: cfg.SolarAPI.InverterID,
+			Headers:            cfg.SolarAPI.Headers,
+			Logger:             logger.With("component", "solar_api"),
+		})
+	}
+
+	invLabelID := cfg.SolarAPI.InverterID
+	if cfg.Modbus.Enabled {
+		invLabelID = strconv.Itoa(int(cfg.Modbus.InverterUnitID))
+	}
+
+	col := collector.New(collector.Options{
+		Modbus:          mc,
+		SolarAPI:        sc,
+		EnableSolarAPI:  cfg.SolarAPI.Enabled,
+		EnableInternal:  cfg.InternalAPI.Enabled,
+		ScrapeTimeout:   cfg.ScrapeTimeout,
+		InverterLabelID: invLabelID,
+		Logger:          logger.With("component", "collector"),
+	})
+
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(
+		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
+		collectors.NewGoCollector(),
+		col,
+	)
+	buildInfo := prometheus.NewGauge(prometheus.GaugeOpts{
+		Namespace: "fronius",
+		Name:      "exporter_build_info",
+		Help:      "[exporter] Build metadata for fronius-exporter.",
+		ConstLabels: prometheus.Labels{
+			"version": version,
+			"commit":  commit,
+			"date":    date,
+		},
+	})
+	buildInfo.Set(1)
+	reg.MustRegister(buildInfo)
+
+	mux := http.NewServeMux()
+	mux.Handle(cfg.MetricsPath, promhttp.HandlerFor(reg, promhttp.HandlerOpts{
+		EnableOpenMetrics: true,
+	}))
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok\n"))
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = fmt.Fprintf(w, `<!doctype html><html><head><title>Fronius Exporter</title></head>`+
+			`<body><h1>Fronius Exporter</h1><p><a href="%s">Metrics</a> | <a href="/healthz">Health</a></p></body></html>`,
+			cfg.MetricsPath)
+	})
+
+	srv := &http.Server{
+		Addr:              cfg.ListenAddr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		WriteTimeout:      cfg.ScrapeTimeout + 10*time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	select {
+	case err := <-errCh:
+		if err != nil {
+			logger.Error("HTTP server error", "err", err)
+			os.Exit(1)
+		}
+	case <-ctx.Done():
+		logger.Info("Shutting down gracefully")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			logger.Error("Graceful shutdown error", "err", err)
+		}
+	}
+}
+
+func newLogger(levelStr, format string) *slog.Logger {
+	var level slog.Level
+	switch levelStr {
+	case "debug":
+		level = slog.LevelDebug
+	case "warn":
+		level = slog.LevelWarn
+	case "error":
+		level = slog.LevelError
+	default:
+		level = slog.LevelInfo
+	}
+	opts := &slog.HandlerOptions{Level: level}
+	if format == "json" {
+		return slog.New(slog.NewJSONHandler(os.Stderr, opts))
+	}
+	return slog.New(slog.NewTextHandler(os.Stderr, opts))
+}

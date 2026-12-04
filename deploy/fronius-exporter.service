@@ -1,0 +1,27 @@
+[Unit]
+Description=Fronius GEN24 Prometheus Exporter (Modbus TCP + Solar API v1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=prometheus
+Group=prometheus
+Environment=FRONIUS_HOST=192.168.1.50
+Environment=FRONIUS_LISTEN_ADDR=:9184
+# Uncomment to also try undocumented GEN24 /components/*/readable endpoints (SOH, fans, uptime):
+# Environment=FRONIUS_INTERNAL_API_ENABLED=true
+ExecStart=/usr/local/bin/fronius-exporter
+Restart=on-failure
+RestartSec=5s
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,435 @@
+package collector
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+	dto "github.com/prometheus/client_model/go"
+
+	"github.com/towolf/fronius-exporter/internal/modbusclient"
+	"github.com/towolf/fronius-exporter/internal/solarapi"
+)
+
+func ptrF(v float64) *float64 { return &v }
+func ptrU16(v uint16) *uint16 { return &v }
+func ptrU32(v uint32) *uint32 { return &v }
+func ptrB(v bool) *bool       { return &v }
+
+type fakeModbus struct {
+	snap *modbusclient.Snapshot
+}
+
+func (f *fakeModbus) Scrape(_ context.Context) *modbusclient.Snapshot { return f.snap }
+
+type fakeSolar struct {
+	snap     *solarapi.Snapshot
+	internal *solarapi.InternalSnapshot
+	lastOpts solarapi.ScrapeOptions
+}
+
+func (f *fakeSolar) Scrape(_ context.Context, opts solarapi.ScrapeOptions) *solarapi.Snapshot {
+	f.lastOpts = opts
+	return f.snap
+}
+
+func (f *fakeSolar) ScrapeInternal(_ context.Context) *solarapi.InternalSnapshot {
+	return f.internal
+}
+
+func sampleModbusSnapshot() *modbusclient.Snapshot {
+	return &modbusclient.Snapshot{
+		Inverter: &modbusclient.InverterData{
+			UnitID: 1,
+			Common: &modbusclient.CommonModel{
+				Manufacturer: "Fronius",
+				Model:        "Symo GEN24 10.0 Plus",
+				Options:      "3.2",
+				Version:      "1.35.4-1",
+				SerialNumber: "34123456",
+			},
+			Inverter: &modbusclient.InverterModel{
+				ModelID:       113,
+				PowerActive:   ptrF(4285.5),
+				PowerApparent: ptrF(4290.0),
+				PowerReactive: ptrF(-12.5),
+				PowerFactor:   ptrF(0.999),
+				Frequency:     ptrF(50.01),
+				CurrentTotal:  ptrF(18.6),
+				CurrentL1:     ptrF(6.2),
+				CurrentL2:     ptrF(6.1),
+				CurrentL3:     ptrF(6.3),
+				VoltageL1N:    ptrF(231.1),
+				VoltageL2N:    ptrF(231.5),
+				VoltageL3N:    ptrF(230.9),
+				VoltageL1L2:   ptrF(400.2),
+				VoltageL2L3:   ptrF(401.1),
+				VoltageL3L1:   ptrF(399.8),
+				EnergyTotalWh: ptrF(1234567.0), // Lower precision float32; Model 122 ActWh should win!
+				TempHeatsink:  ptrF(44.5),
+				State:         ptrU16(4),
+				VendorState:   ptrU16(0),
+				Event1:        ptrU32(0),
+			},
+			Nameplate: &modbusclient.NameplateModel{
+				MaxActiveW:    ptrF(10000),
+				MaxApparentVA: ptrF(10000),
+				MaxCurrentA:   ptrF(16.0),
+			},
+			ExtendedStatus: &modbusclient.ExtendedStatusModel{
+				PVConn:               ptrU16(7),
+				StorConn:             ptrU16(7),
+				ECPConn:              ptrU16(1),
+				ActiveEnergyWh:       ptrF(12345678), // Exact 64-bit Wh
+				ActiveControlFlags:   ptrU32(0),
+				InsulationResistance: ptrF(12500000),
+			},
+			Controls: &modbusclient.ControlsModel{
+				ActivePowerLimPct: ptrF(1.0),
+				ActivePowerLimEna: ptrU16(0),
+			},
+			Storage: &modbusclient.StorageModel{
+				MaxChargePowerW:     ptrF(10240),
+				MinReserveRatio:     ptrF(0.07),
+				StateOfChargeRatio:  ptrF(0.684),
+				ChargeStatus:        ptrU16(4),
+				ChargeRateRatio:     ptrF(1.0),
+				DischargeRateRatio:  ptrF(1.0),
+				ControlMode:         ptrU16(0),
+				GridChargingEnabled: ptrU16(0),
+			},
+			MPPT: &modbusclient.MPPTModel{
+				Modules: []modbusclient.MPPTModule{
+					{Index: 1, ID: 1, IDStr: "MPPT 1", VoltageV: ptrF(580.5), CurrentA: ptrF(7.25), PowerW: ptrF(4208), EnergyWh: ptrF(6500100), State: ptrU16(4)},
+					{Index: 2, ID: 2, IDStr: "MPPT 2", VoltageV: ptrF(512.0), CurrentA: ptrF(4.10), PowerW: ptrF(2099), EnergyWh: ptrF(5100200), State: ptrU16(4)},
+					{Index: 3, ID: 3, IDStr: "StCha 3", VoltageV: ptrF(365.0), CurrentA: ptrF(5.20), PowerW: ptrF(1898), EnergyWh: ptrF(2200000), State: ptrU16(4)},
+					{Index: 4, ID: 4, IDStr: "StDisCha 4", VoltageV: ptrF(365.0), CurrentA: ptrF(0), PowerW: ptrF(0), EnergyWh: ptrF(1950000), State: ptrU16(2)},
+				},
+			},
+		},
+		Meters: []modbusclient.MeterData{
+			{
+				UnitID: 200,
+				Common: &modbusclient.CommonModel{
+					Manufacturer: "Fronius",
+					Model:        "Smart Meter TS 65A-3",
+					Version:      "1.4",
+					SerialNumber: "24998877",
+				},
+				Meter: &modbusclient.MeterModel{
+					ModelID:          213,
+					PowerActiveTotal: ptrF(-1250.5),
+					PowerActiveL1:    ptrF(-410.0),
+					PowerActiveL2:    ptrF(-420.5),
+					PowerActiveL3:    ptrF(-420.0),
+					PowerFactorTotal: ptrF(0.992),
+					Frequency:        ptrF(50.01),
+					EnergyExportWh:   ptrF(8450000),
+					EnergyImportWh:   ptrF(1320000),
+					Events:           ptrU32(0),
+				},
+			},
+		},
+	}
+}
+
+func sampleSolarSnapshot() *solarapi.Snapshot {
+	return &solarapi.Snapshot{
+		PowerFlow: &solarapi.PowerFlowData{
+			Site: solarapi.PowerFlowSite{
+				Mode:               "bidirectional",
+				MeterLocation:      "grid",
+				BackupMode:         ptrB(false),
+				BatteryStandby:     ptrB(false),
+				PowerGrid:          ptrF(-1250.5),
+				PowerLoad:          ptrF(-1137.0),
+				PowerAkku:          ptrF(-1898.0),
+				PowerPV:            ptrF(6307.0),
+				RelAutonomy:        ptrF(100.0),
+				RelSelfConsumption: ptrF(80.17),
+				EnergyTotal:        ptrF(12345678.5),
+			},
+			Inverters: map[string]solarapi.PowerFlowInverter{
+				"1": {DT: 242, Power: ptrF(4285.5), SOC: ptrF(68.4), BatteryMode: "normal"},
+			},
+		},
+		Storage: map[string]solarapi.StorageDevice{
+			"0": {
+				Controller: solarapi.StorageController{
+					CapacityMaximum:       ptrF(10240),
+					DesignedCapacity:      ptrF(10240),
+					StateOfChargeRelative: ptrF(68.4),
+					VoltageDC:             ptrF(365.2),
+					CurrentDC:             ptrF(5.2),
+					TemperatureCell:       ptrF(26.5),
+					StatusBatteryCell:     ptrF(3),
+					Enable:                ptrF(1),
+					Details:               solarapi.DeviceDetails{Manufacturer: "BYD", Model: "BYD HVS+", Serial: "BYD123"},
+				},
+			},
+		},
+		InverterCommon: map[string]solarapi.InverterCommonData{
+			"1": {
+				DeviceStatus: solarapi.InverterDeviceStatus{StatusCode: 7, ErrorCode: 0, InverterState: "Running"},
+				PAC:          solarapi.Measurement{Value: ptrF(4285.5)},
+				FAC:          solarapi.Measurement{Value: ptrF(50.01)},
+				UDC:          solarapi.Measurement{Value: ptrF(580.5)},
+				IDC:          solarapi.Measurement{Value: ptrF(7.25)},
+				TotalEnergy:  solarapi.Measurement{Value: ptrF(12345678.5)},
+			},
+		},
+		Inverter3P: map[string]solarapi.Inverter3PData{
+			"1": {
+				IACL1: solarapi.Measurement{Value: ptrF(6.2)},
+				UACL1: solarapi.Measurement{Value: ptrF(231.1)},
+			},
+		},
+		Meters: map[string]solarapi.MeterDevice{
+			"0": {
+				Details:                  solarapi.DeviceDetails{Manufacturer: "Fronius", Model: "Smart Meter TS 65A-3", Serial: "24998877"},
+				MeterLocationCurrent:     ptrF(0),
+				PowerRealPSum:            ptrF(-1250.5),
+				EnergyRealWACSumConsumed: ptrF(1320000),
+				EnergyRealWACSumProduced: ptrF(8450000),
+			},
+		},
+		OhmPilots: map[string]solarapi.OhmPilotDevice{
+			"0": {
+				Details:                  solarapi.DeviceDetails{Manufacturer: "Fronius", Model: "Ohmpilot", Serial: "28136344", Hardware: "3", Software: "1.0.28-1"},
+				CodeOfState:              ptrF(0),
+				CodeOfError:              ptrF(0),
+				PowerRealPACSum:          ptrF(1500),
+				EnergyRealWACSumConsumed: ptrF(450120),
+				TemperatureChannel1:      ptrF(54.2),
+			},
+		},
+	}
+}
+
+func sampleInternalSnapshot() *solarapi.InternalSnapshot {
+	return &solarapi.InternalSnapshot{
+		BMS: []solarapi.InternalBMSData{
+			{
+				ComponentID:          "BYD_Storage_0123456789ab",
+				StateOfHealthRatio:   ptrF(0.99),
+				CellTempMinC:         ptrF(25.0),
+				CellTempMaxC:         ptrF(28.0),
+				AmbientTempC:         ptrF(22.0),
+				RemainingEnergyWh:    ptrF(920),
+				LifetimeChargedWh:    ptrF(2200000),
+				LifetimeDischargedWh: ptrF(1950000),
+				ChargePowerLimitW:    ptrF(10225),
+				DischargePowerLimitW: ptrF(10225),
+				BatteryStatusMask:    ptrF(0),
+				BMSStatusMask:        ptrF(0),
+				WarningCode:          ptrF(0),
+			},
+		},
+		Cache: []solarapi.InternalCacheData{
+			{
+				ComponentID:             "Fronius_Inverter_fedcba987654",
+				AmbientTempC:            ptrF(45.5),
+				ModuleTempsC:            map[string]float64{"01": 41.0, "03": 36.2},
+				FanSpeedRatios:          map[string]float64{"01": 0.35, "02": 0.0},
+				UptimeSeconds:           ptrF(86400),
+				BackupUptimeSeconds:     ptrF(120),
+				DCLinkVoltageV:          ptrF(370.5),
+				IsolationResistanceOhms: ptrF(12700000), // Should be deduplicated against Modbus Model 122 Ris!
+				BatteryChargedWh:        ptrF(248.66),
+				BatteryDischargedWh:     ptrF(1800.0),
+				SurplusPowerAvailable:   ptrF(0),
+			},
+		},
+	}
+}
+
+func findMetricValue(t *testing.T, families []*dto.MetricFamily, name string, labels map[string]string) (float64, bool) {
+	t.Helper()
+	for _, mf := range families {
+		if mf.GetName() != name {
+			continue
+		}
+		for _, m := range mf.GetMetric() {
+			if matchLabels(m.GetLabel(), labels) {
+				if m.Gauge != nil {
+					return m.Gauge.GetValue(), true
+				}
+				if m.Counter != nil {
+					return m.Counter.GetValue(), true
+				}
+			}
+		}
+	}
+	return 0, false
+}
+
+func matchLabels(got []*dto.LabelPair, want map[string]string) bool {
+	if len(want) == 0 {
+		return true
+	}
+	m := make(map[string]string, len(got))
+	for _, lp := range got {
+		m[lp.GetName()] = lp.GetValue()
+	}
+	for k, v := range want {
+		if m[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+func TestHybridCollectorAndPromlint(t *testing.T) {
+	solar := &fakeSolar{snap: sampleSolarSnapshot(), internal: sampleInternalSnapshot()}
+	col := New(Options{
+		Modbus:         &fakeModbus{snap: sampleModbusSnapshot()},
+		SolarAPI:       solar,
+		EnableSolarAPI: true,
+		EnableInternal: true,
+	})
+
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+
+	// Verify official Prometheus linter passes with ZERO problems and ZERO duplicate series!
+	problems, err := testutil.GatherAndLint(reg)
+	if err != nil {
+		t.Fatalf("GatherAndLint failed: %v", err)
+	}
+	if len(problems) > 0 {
+		for _, p := range problems {
+			t.Errorf("promlint problem on %s: %s", p.Metric, p.Text)
+		}
+	}
+
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather failed: %v", err)
+	}
+
+	// Verify every emitted metric carries a [source] provenance tag in its HELP string.
+	for _, mf := range families {
+		h := mf.GetHelp()
+		if !strings.HasPrefix(h, "[") || !strings.Contains(h, "] ") {
+			t.Errorf("metric %s missing [source] prefix in HELP: %q", mf.GetName(), h)
+		}
+	}
+
+	// Verify Modbus + Solar API + Internal API all up.
+	for _, src := range []string{"modbus", "solar_api", "internal_api"} {
+		v, ok := findMetricValue(t, families, "fronius_up", map[string]string{"source": src})
+		if !ok || v != 1 {
+			t.Errorf("fronius_up{source=%q} = %v (ok=%v), want 1", src, v, ok)
+		}
+	}
+
+	// Model 122 exact 64-bit ActWh should be preferred over Model 113 float32 WH.
+	if v, ok := findMetricValue(t, families, "fronius_inverter_energy_watthours_total", map[string]string{"inverter": "1"}); !ok || v != 12345678 {
+		t.Errorf("inverter energy = %v (ok=%v), want 12345678", v, ok)
+	}
+	// Combined BYD storage: SoC from Modbus Model 124, cell temp from Solar API, SOH from Internal API, all on storage="0"!
+	if v, ok := findMetricValue(t, families, "fronius_storage_soc_ratio", map[string]string{"storage": "0"}); !ok || v != 0.684 {
+		t.Errorf("storage soc = %v (ok=%v), want 0.684", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_cell_temperature_celsius", map[string]string{"storage": "0"}); !ok || v != 26.5 {
+		t.Errorf("storage cell temp = %v (ok=%v), want 26.5", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_soh_ratio", map[string]string{"storage": "0"}); !ok || v != 0.99 {
+		t.Errorf("storage soh = %v (ok=%v), want 0.99", v, ok)
+	}
+	// Model 160 battery charge lifetime Wh.
+	if v, ok := findMetricValue(t, families, "fronius_mppt_energy_watthours_total", map[string]string{"inverter": "1", "module": "3", "name": "StCha 3"}); !ok || v != 2200000 {
+		t.Errorf("MPPT StCha 3 energy = %v (ok=%v), want 2200000", v, ok)
+	}
+	// Combined Smart Meter: power from Modbus Unit 200 (normalized to meter="0") + location from Solar API meter="0".
+	if v, ok := findMetricValue(t, families, "fronius_meter_power_active_total_watts", map[string]string{"meter": "0"}); !ok || v != -1250.5 {
+		t.Errorf("meter power = %v (ok=%v), want -1250.5", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_meter_location", map[string]string{"meter": "0"}); !ok || v != 0 {
+		t.Errorf("meter location = %v (ok=%v), want 0", v, ok)
+	}
+	// Site PowerFlow & Ohmpilot.
+	if v, ok := findMetricValue(t, families, "fronius_site_power_load_watts", nil); !ok || v != -1137.0 {
+		t.Errorf("site load = %v (ok=%v), want -1137.0", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_ohmpilot_temperature_celsius", map[string]string{"ohmpilot": "0", "channel": "1"}); !ok || v != 54.2 {
+		t.Errorf("ohmpilot temp = %v (ok=%v), want 54.2", v, ok)
+	}
+	// Deduplicated insulation resistance: Modbus Model 122 (12.5M) wins over Internal API (12.7M).
+	if v, ok := findMetricValue(t, families, "fronius_inverter_insulation_resistance_ohms", map[string]string{"inverter": "1"}); !ok || v != 12500000 {
+		t.Errorf("insulation resistance = %v (ok=%v), want 12500000", v, ok)
+	}
+	// Remaining stored energy from internal BMS channel.
+	if v, ok := findMetricValue(t, families, "fronius_storage_energy_remaining_watthours", map[string]string{"storage": "0"}); !ok || v != 920 {
+		t.Errorf("storage energy remaining = %v (ok=%v), want 920", v, ok)
+	}
+	// Cabinet temp fallback from internal API when Modbus TmpCab is nil (no duplicate "ambient" sensor).
+	if v, ok := findMetricValue(t, families, "fronius_inverter_temperature_celsius", map[string]string{"inverter": "1", "sensor": "cabinet"}); !ok || v != 45.5 {
+		t.Errorf("inverter cabinet temp fallback = %v (ok=%v), want 45.5", v, ok)
+	}
+}
+
+func TestSolarAPIOnlyFallbackAndPartialFailure(t *testing.T) {
+	// Case 1: Solar-API-only mode requests 3PInverterData and emits full inverter + meter + storage metrics.
+	solar := &fakeSolar{snap: sampleSolarSnapshot()}
+	col := New(Options{
+		Modbus:         nil,
+		SolarAPI:       solar,
+		EnableSolarAPI: true,
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather failed: %v", err)
+	}
+
+	// Verify every emitted metric carries a [source] provenance tag in its HELP string.
+	for _, mf := range families {
+		h := mf.GetHelp()
+		if !strings.HasPrefix(h, "[") || !strings.Contains(h, "] ") {
+			t.Errorf("metric %s missing [source] prefix in HELP: %q", mf.GetName(), h)
+		}
+	}
+	if !solar.lastOpts.IncludeInverter3P {
+		t.Error("expected IncludeInverter3P=true when Modbus is disabled")
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_voltage_ac_volts", map[string]string{"inverter": "1", "phase": "L1"}); !ok || v != 231.1 {
+		t.Errorf("fallback 3P voltage L1 = %v (ok=%v), want 231.1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_meter_energy_export_watthours_total", map[string]string{"meter": "0"}); !ok || v != 8450000 {
+		t.Errorf("fallback meter export = %v (ok=%v), want 8450000", v, ok)
+	}
+
+	// Case 2: Hybrid mode when Modbus transiently fails -> fronius_up{source="modbus"}=0, Solar API fallback activates!
+	col2 := New(Options{
+		Modbus: &fakeModbus{snap: &modbusclient.Snapshot{
+			InverterErr: errors.New("connection refused"),
+		}},
+		SolarAPI:       solar,
+		EnableSolarAPI: true,
+	})
+	reg2 := prometheus.NewRegistry()
+	reg2.MustRegister(col2)
+
+	f2, err := reg2.Gather()
+	if err != nil {
+		t.Fatalf("Gather partial failure failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_up", map[string]string{"source": "modbus"}); !ok || v != 0 {
+		t.Errorf("fronius_up{modbus} = %v (ok=%v), want 0", v, ok)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_up", map[string]string{"source": "solar_api"}); !ok || v != 1 {
+		t.Errorf("fronius_up{solar_api} = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_inverter_power_active_watts", map[string]string{"inverter": "1"}); !ok || v != 4285.5 {
+		t.Errorf("Solar API fallback inverter power = %v (ok=%v), want 4285.5", v, ok)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_scrape_errors_total", map[string]string{"source": "modbus", "component": "inverter"}); !ok || v != 1 {
+		t.Errorf("scrape errors counter = %v (ok=%v), want 1", v, ok)
+	}
+}

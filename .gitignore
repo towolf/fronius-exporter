@@ -1,0 +1,5 @@
+/fronius-exporter
+/fronius-exporter-*
+*.test
+*.out
+coverage.txt

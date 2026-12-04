@@ -1,0 +1,323 @@
+package solarapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+const (
+	pathInternalReadable = "/components/readable"
+)
+
+// ErrInternalAPIUnauthorized is returned when GEN24 firmware requires authentication
+// for the undocumented /components/readable endpoint.
+var ErrInternalAPIUnauthorized = errors.New("GEN24 internal API returned 401/403 (authentication required by firmware)")
+
+// InternalBMSData holds extra BYD BMS metrics exposed only by GEN24's internal web API.
+type InternalBMSData struct {
+	ComponentID          string
+	Manufacturer         string
+	Model                string
+	Serial               string
+	SWVersion            string
+	HWVersion            string
+	StateOfHealthRatio   *float64 // 0..1
+	CellTempMinC         *float64
+	CellTempMaxC         *float64
+	AmbientTempC         *float64
+	MaxCapacityWh        *float64 // Converted from Ws to Wh
+	RemainingEnergyWh    *float64 // BAT_ENERGYACTIVE_ESTIMATION_MAX_CAPACITY_F64 / 3600 (actual remaining stored energy)
+	LifetimeChargedWh    *float64 // Converted from Ws to Wh (BMS kWh resolution)
+	LifetimeDischargedWh *float64 // Converted from Ws to Wh (BMS kWh resolution)
+	ChargePowerLimitW    *float64 // DCLINK_POWERACTIVE_MAX_F32 (dynamic BMS charge limit)
+	DischargePowerLimitW *float64 // DCLINK_POWERACTIVE_LIMIT_DISCHARGE_F64 (dynamic BMS discharge limit)
+	BatteryStatusMask    *float64 // BAT_MODE_STATUS_BATTERY_U32
+	BMSStatusMask        *float64 // BAT_MODE_STATUS_BMS_U32
+	WarningCode          *float64 // BAT_VALUE_WARNING_CODE_U16
+}
+
+// InternalCacheData holds extra inverter thermal, fan, uptime, and high-resolution DC battery
+// energy counter metrics from /components/readable.
+type InternalCacheData struct {
+	ComponentID             string
+	AmbientTempC            *float64
+	ModuleTempsC            map[string]float64 // sensor index (e.g. "01", "03", "04") -> °C
+	FanSpeedRatios          map[string]float64 // fan index (e.g. "01", "02") -> 0..1
+	UptimeSeconds           *float64
+	BackupUptimeSeconds     *float64
+	DCLinkVoltageV          *float64
+	IsolationResistanceOhms *float64
+	BatteryChargedWh        *float64 // BAT_ENERGYACTIVE_ACTIVECHARGE_SUM_01_U64 / 3600
+	BatteryDischargedWh     *float64 // BAT_ENERGYACTIVE_ACTIVEDISCHARGE_SUM_01_U64 / 3600
+	SurplusPowerAvailable   *float64 // POWERMANAGER_VALUE_SURPLUS_POWER_AVAILABLE_U8
+}
+
+// InternalSnapshot aggregates optional opt-in GEN24 internal endpoint results.
+type InternalSnapshot struct {
+	BMS    []InternalBMSData
+	Cache  []InternalCacheData
+	Errors map[string]error
+}
+
+// AnySuccess returns true if at least one internal component returned usable data.
+func (s *InternalSnapshot) AnySuccess() bool {
+	if s == nil {
+		return false
+	}
+	return len(s.BMS) > 0 || len(s.Cache) > 0
+}
+
+type internalComponentEntry struct {
+	Attributes map[string]string  `json:"attributes"`
+	Channels   map[string]float64 `json:"channels"`
+}
+
+// ScrapeInternal fetches the opt-in GEN24 internal endpoint /components/readable in a single
+// request, dynamically classifying BYD BMS and Fronius Inverter components by their channel
+// signatures (compatible with both older numeric IDs and firmware 1.42+ named IDs).
+func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
+	snap := &InternalSnapshot{
+		Errors: make(map[string]error),
+	}
+
+	entries, err := c.fetchInternalComponents(ctx, pathInternalReadable)
+	if err != nil {
+		snap.Errors["internal_readable"] = err
+		c.logger.Warn("Internal API scrape failed", "path", pathInternalReadable, "err", err)
+		return snap
+	}
+
+	for _, id := range sortedKeys(entries) {
+		entry := entries[id]
+		switch classifyInternalComponent(entry.Channels) {
+		case componentBMS:
+			if bms := parseInternalBMS(id, entry); bms != nil {
+				snap.BMS = append(snap.BMS, *bms)
+			}
+		case componentInverter:
+			if inv := parseInternalCache(id, entry); inv != nil {
+				snap.Cache = append(snap.Cache, *inv)
+			}
+		}
+	}
+
+	return snap
+}
+
+type internalComponentKind int
+
+const (
+	componentUnknown internalComponentKind = iota
+	componentBMS
+	componentInverter
+)
+
+func classifyInternalComponent(ch map[string]float64) internalComponentKind {
+	if len(ch) == 0 {
+		return componentUnknown
+	}
+	// Inverter entries expose ACBRIDGE_*, FANCONTROL_*, MODULE_TEMPERATURE_*, or DEVICE_TIME_UPTIME_*.
+	for k := range ch {
+		if strings.HasPrefix(k, "FANCONTROL_") ||
+			strings.HasPrefix(k, "ACBRIDGE_") ||
+			strings.HasPrefix(k, "MODULE_TEMPERATURE_") ||
+			k == "DEVICE_TIME_UPTIME_SUM_F32" {
+			return componentInverter
+		}
+	}
+	// BMS entries expose BAT_VALUE_STATE_OF_HEALTH_*, BAT_TEMPERATURE_CELL_*, or BAT_ENERGYACTIVE_LIFETIME_*.
+	for k := range ch {
+		if k == "BAT_VALUE_STATE_OF_HEALTH_RELATIVE_U16" ||
+			strings.HasPrefix(k, "BAT_TEMPERATURE_CELL_") ||
+			strings.HasPrefix(k, "BAT_ENERGYACTIVE_LIFETIME_") {
+			return componentBMS
+		}
+	}
+	return componentUnknown
+}
+
+func (c *Client) fetchInternalComponents(ctx context.Context, path string) (map[string]internalComponentEntry, error) {
+	body, statusCode, err := c.doGet(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
+		return nil, fmt.Errorf("%s: %w", path, ErrInternalAPIUnauthorized)
+	}
+	if statusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", path, statusCode)
+	}
+	var env Envelope[map[string]internalComponentEntry]
+	if err := json.Unmarshal(body, &env); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+	if env.Head.Status.Code != 0 {
+		return nil, fmt.Errorf("GET %s: internal API error code %d (%s)",
+			path, env.Head.Status.Code, env.Head.Status.Reason)
+	}
+	return env.Body.Data, nil
+}
+
+func parseInternalBMS(id string, entry internalComponentEntry) *InternalBMSData {
+	ch := entry.Channels
+	if len(ch) == 0 {
+		return nil
+	}
+	out := &InternalBMSData{
+		ComponentID:  id,
+		Manufacturer: strings.TrimSpace(entry.Attributes["manufacturer"]),
+		Model:        strings.TrimSpace(entry.Attributes["model"]),
+		Serial:       strings.TrimSpace(entry.Attributes["serial"]),
+		SWVersion:    strings.TrimSpace(entry.Attributes["sw_version"]),
+		HWVersion:    strings.TrimSpace(entry.Attributes["hw_version"]),
+	}
+	hasMetric := false
+
+	if v, ok := ch["BAT_VALUE_STATE_OF_HEALTH_RELATIVE_U16"]; ok {
+		r := v / 100.0
+		out.StateOfHealthRatio = &r
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_TEMPERATURE_CELL_MIN_F64"]; ok {
+		out.CellTempMinC = &v
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_TEMPERATURE_CELL_MAX_F64"]; ok {
+		out.CellTempMaxC = &v
+		hasMetric = true
+	}
+	if v, ok := firstChannel(ch, "DEVICE_TEMPERATURE_AMBIENTEMEAN_F32", "DEVICE_TEMPERATURE_AMBIENTMEAN_01_F32"); ok {
+		out.AmbientTempC = &v
+		hasMetric = true
+	}
+	// GEN24 internal energy channels store Watt-seconds (Joules); convert to Watt-hours.
+	if v, ok := ch["BAT_ENERGYACTIVE_MAX_CAPACITY_F64"]; ok {
+		wh := v / 3600.0
+		out.MaxCapacityWh = &wh
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_ENERGYACTIVE_ESTIMATION_MAX_CAPACITY_F64"]; ok {
+		wh := v / 3600.0
+		out.RemainingEnergyWh = &wh
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_ENERGYACTIVE_LIFETIME_CHARGED_F64"]; ok {
+		wh := v / 3600.0
+		out.LifetimeChargedWh = &wh
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_ENERGYACTIVE_LIFETIME_DISCHARGED_F64"]; ok {
+		wh := v / 3600.0
+		out.LifetimeDischargedWh = &wh
+		hasMetric = true
+	}
+	if v, ok := ch["DCLINK_POWERACTIVE_MAX_F32"]; ok {
+		out.ChargePowerLimitW = &v
+		hasMetric = true
+	}
+	if v, ok := ch["DCLINK_POWERACTIVE_LIMIT_DISCHARGE_F64"]; ok {
+		out.DischargePowerLimitW = &v
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_MODE_STATUS_BATTERY_U32"]; ok {
+		out.BatteryStatusMask = &v
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_MODE_STATUS_BMS_U32"]; ok {
+		out.BMSStatusMask = &v
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_VALUE_WARNING_CODE_U16"]; ok {
+		out.WarningCode = &v
+		hasMetric = true
+	}
+
+	if !hasMetric {
+		return nil
+	}
+	return out
+}
+
+func parseInternalCache(id string, entry internalComponentEntry) *InternalCacheData {
+	ch := entry.Channels
+	if len(ch) == 0 {
+		return nil
+	}
+	out := &InternalCacheData{
+		ComponentID:    id,
+		ModuleTempsC:   make(map[string]float64),
+		FanSpeedRatios: make(map[string]float64),
+	}
+	hasMetric := false
+
+	// Firmware 1.42+ uses AMBIENTMEAN_01; older builds used AMBIENTEMEAN.
+	if v, ok := firstChannel(ch, "DEVICE_TEMPERATURE_AMBIENTMEAN_01_F32", "DEVICE_TEMPERATURE_AMBIENTEMEAN_F32"); ok {
+		out.AmbientTempC = &v
+		hasMetric = true
+	}
+	if v, ok := ch["DEVICE_TIME_UPTIME_SUM_F32"]; ok {
+		out.UptimeSeconds = &v
+		hasMetric = true
+	}
+	if v, ok := ch["ACBRIDGE_TIME_BACKUPMODE_UPTIME_SUM_F32"]; ok {
+		out.BackupUptimeSeconds = &v
+		hasMetric = true
+	}
+	if v, ok := ch["DCLINK_VOLTAGE_MEAN_F32"]; ok {
+		out.DCLinkVoltageV = &v
+		hasMetric = true
+	}
+	if v, ok := ch["ISO_RESISTANCE_MEAN_F32"]; ok {
+		out.IsolationResistanceOhms = &v
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_ENERGYACTIVE_ACTIVECHARGE_SUM_01_U64"]; ok {
+		wh := v / 3600.0
+		out.BatteryChargedWh = &wh
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_ENERGYACTIVE_ACTIVEDISCHARGE_SUM_01_U64"]; ok {
+		wh := v / 3600.0
+		out.BatteryDischargedWh = &wh
+		hasMetric = true
+	}
+	if v, ok := ch["POWERMANAGER_VALUE_SURPLUS_POWER_AVAILABLE_U8"]; ok {
+		out.SurplusPowerAvailable = &v
+		hasMetric = true
+	}
+
+	for name, val := range ch {
+		if strings.HasPrefix(name, "MODULE_TEMPERATURE_MEAN_") && strings.HasSuffix(name, "_F32") {
+			idx := strings.TrimSuffix(strings.TrimPrefix(name, "MODULE_TEMPERATURE_MEAN_"), "_F32")
+			if idx != "" {
+				out.ModuleTempsC[idx] = val
+				hasMetric = true
+			}
+		}
+		if strings.HasPrefix(name, "FANCONTROL_PERCENT_") && strings.HasSuffix(name, "_F32") {
+			idx := strings.TrimSuffix(strings.TrimPrefix(name, "FANCONTROL_PERCENT_"), "_F32")
+			if idx != "" {
+				out.FanSpeedRatios[idx] = val / 100.0
+				hasMetric = true
+			}
+		}
+	}
+
+	if !hasMetric {
+		return nil
+	}
+	return out
+}
+
+func firstChannel(ch map[string]float64, names ...string) (float64, bool) {
+	for _, n := range names {
+		if v, ok := ch[n]; ok {
+			return v, true
+		}
+	}
+	return 0, false
+}
