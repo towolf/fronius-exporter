@@ -124,3 +124,7 @@ increase(fronius_meter_energy_export_watthours_total{meter="0"}[24h]) / 1000
 ## Deployment
 
 Example systemd unit and Prometheus scrape config are in [`deploy/fronius-exporter.service`](deploy/fronius-exporter.service) and [`deploy/prometheus.yml`](deploy/prometheus.yml). A minimal distroless multi-stage [`Dockerfile`](Dockerfile) is also included.
+
+## Note
+
+This exporter was close to one-shotted with Gemini, with a couple of small follow-up refinements verified against a live Fronius Symo GEN24 10.0 Plus SC (firmware `1.42.9-1`) and BYD HVS+ stack.
