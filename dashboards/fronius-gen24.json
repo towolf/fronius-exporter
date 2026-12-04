@@ -1,24 +1,4 @@
 {
-  "uid": "fronius-gen24",
-  "title": "Fronius GEN24 & BYD HVS+",
-  "description": "Operational dashboard for Fronius Symo GEN24 Plus hybrid inverter, BYD HVS+ battery stack, and Fronius Smart Meter (Modbus TCP + Solar API v1 + internal API).",
-  "tags": [
-    "fronius",
-    "gen24",
-    "byd",
-    "solar",
-    "battery"
-  ],
-  "style": "dark",
-  "timezone": "browser",
-  "editable": true,
-  "graphTooltip": 1,
-  "refresh": "15s",
-  "schemaVersion": 40,
-  "time": {
-    "from": "now-24h",
-    "to": "now"
-  },
   "annotations": {
     "list": [
       {
@@ -35,167 +15,167 @@
       }
     ]
   },
-  "templating": {
-    "list": [
-      {
-        "current": {},
-        "hide": 0,
-        "includeAll": false,
-        "label": "Datasource",
-        "multi": false,
-        "name": "datasource",
-        "options": [],
-        "query": "prometheus",
-        "refresh": 1,
-        "regex": "",
-        "type": "datasource"
-      }
-    ]
-  },
+  "description": "Operational dashboard for Fronius Symo GEN24 Plus hybrid inverter, BYD HVS+ battery stack, and Fronius Smart Meter (Modbus TCP + Solar API v1 + internal API).",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
   "links": [],
+  "liveNow": false,
   "panels": [
     {
-      "id": 1,
-      "type": "stat",
-      "title": "PV Power",
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 3,
-        "h": 4
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_site_power_pv_watts",
-          "legendFormat": "PV"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "watt",
-          "decimals": 0,
           "color": {
-            "mode": "fixed",
-            "fixedColor": "semi-dark-yellow"
+            "fixedColor": "semi-dark-yellow",
+            "mode": "fixed"
           },
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "text",
-                "value": null
+                "value": 0
               },
               {
                 "color": "semi-dark-yellow",
                 "value": 10
               }
             ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 2,
-      "type": "stat",
-      "title": "House Load",
-      "gridPos": {
-        "x": 3,
-        "y": 0,
-        "w": 3,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "-fronius_site_power_load_watts",
-          "legendFormat": "Load"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt",
-          "decimals": 0,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "light-blue"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Grid Power",
-      "description": "Positive = importing from grid, negative = exporting to grid.",
-      "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 3,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_site_power_grid_watts",
-          "legendFormat": "Grid"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "watt",
-          "decimals": 0,
-          "color": {
-            "mode": "thresholds"
           },
+          "unit": "watt"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_pv_watts",
+          "legendFormat": "PV",
+          "refId": "A"
+        }
+      ],
+      "title": "PV Power",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "light-blue",
+            "mode": "fixed"
+          },
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
-                "value": null
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "watt"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "-fronius_site_power_load_watts",
+          "legendFormat": "Load",
+          "refId": "A"
+        }
+      ],
+      "title": "House Load",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Positive = importing from grid, negative = exporting to grid.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
               },
               {
                 "color": "text",
@@ -210,15 +190,24 @@
                 "value": 3000
               }
             ]
-          }
+          },
+          "unit": "watt"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 0
+      },
+      "id": 3,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
+        "percentChangeColorMode": "standard",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -226,44 +215,43 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value"
-      }
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_grid_watts",
+          "legendFormat": "Grid",
+          "refId": "A"
+        }
+      ],
+      "title": "Grid Power",
+      "type": "stat"
     },
     {
-      "id": 4,
-      "type": "stat",
-      "title": "Battery Power",
-      "description": "Positive = discharging to house, negative = charging battery.",
-      "gridPos": {
-        "x": 9,
-        "y": 0,
-        "w": 3,
-        "h": 4
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_site_power_battery_watts",
-          "legendFormat": "Battery"
-        }
-      ],
+      "description": "Positive = discharging to house, negative = charging battery.",
       "fieldConfig": {
         "defaults": {
-          "unit": "watt",
-          "decimals": 0,
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "light-blue",
-                "value": null
+                "value": 0
               },
               {
                 "color": "text",
@@ -274,14 +262,103 @@
                 "value": 10
               }
             ]
-          }
+          },
+          "unit": "watt"
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 0
+      },
+      "id": 4,
       "options": {
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_battery_watts",
+          "legendFormat": "Battery",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Power",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "red",
+            "mode": "fixed"
+          },
+          "decimals": 0,
+          "max": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 0.3
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 0
+      },
+      "id": 7,
+      "options": {
+        "barShape": "rounded",
+        "barWidthFactor": 0.25,
+        "effects": {
+          "barGlow": true,
+          "centerGlow": true,
+          "gradient": true
+        },
+        "endpointMarker": "glow",
+        "minVizHeight": 75,
+        "minVizWidth": 75,
         "orientation": "auto",
         "reduceOptions": {
           "calcs": [
@@ -290,8 +367,31 @@
           "fields": "",
           "values": false
         },
-        "textMode": "value"
-      }
+        "segmentCount": 1,
+        "segmentSpacing": 0.3,
+        "shape": "circle",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": false,
+        "sizing": "auto",
+        "sparkline": true,
+        "textMode": "auto"
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "fronius_site_autonomy_ratio",
+          "legendFormat": "Autonomy",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Autonomy",
+      "type": "gauge"
     },
     {
       "datasource": {
@@ -329,12 +429,13 @@
             ]
           },
           "unit": "percentunit"
-        }
+        },
+        "overrides": []
       },
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 12,
+        "x": 15,
         "y": 0
       },
       "id": 5,
@@ -366,6 +467,7 @@
         "sparkline": true,
         "textMode": "auto"
       },
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -381,29 +483,12 @@
       "type": "gauge"
     },
     {
-      "id": 6,
-      "type": "stat",
-      "title": "Stored Energy",
-      "gridPos": {
-        "x": 15,
-        "y": 0,
-        "w": 3,
-        "h": 4
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "(fronius_storage_energy_remaining_watthours or (fronius_storage_soc_ratio * fronius_storage_capacity_maximum_watthours)) / 1000",
-          "legendFormat": "Stored"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "kwatth",
           "color": {
             "mode": "thresholds"
           },
@@ -412,20 +497,191 @@
             "steps": [
               {
                 "color": "orange",
-                "value": null
+                "value": 0
               },
               {
                 "color": "green",
                 "value": 2
               }
             ]
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 0
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(fronius_storage_energy_remaining_watthours or (fronius_storage_soc_ratio * fronius_storage_capacity_maximum_watthours)) / 1000",
+          "legendFormat": "Stored",
+          "refId": "A"
+        }
+      ],
+      "title": "Stored Energy",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "1": {
+                  "color": "text",
+                  "text": "Off"
+                },
+                "2": {
+                  "color": "light-blue",
+                  "text": "Sleeping"
+                },
+                "3": {
+                  "color": "yellow",
+                  "text": "Starting"
+                },
+                "4": {
+                  "color": "green",
+                  "text": "Running (MPPT)"
+                },
+                "5": {
+                  "color": "orange",
+                  "text": "Throttled"
+                },
+                "6": {
+                  "color": "yellow",
+                  "text": "Shutting Down"
+                },
+                "7": {
+                  "color": "red",
+                  "text": "Fault"
+                },
+                "8": {
+                  "color": "light-blue",
+                  "text": "Standby"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
           }
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 0
+      },
+      "id": 8,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_inverter_operating_state",
+          "legendFormat": "State",
+          "refId": "A"
+        }
+      ],
+      "title": "Inverter State",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "semi-dark-yellow",
+            "mode": "fixed"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-yellow",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "watth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 0,
+        "y": 4
+      },
+      "id": 81,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
@@ -436,7 +692,20 @@
           "values": false
         },
         "textMode": "value"
-      }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_energy_watthours_total",
+          "legendFormat": "AC Yield",
+          "refId": "A"
+        }
+      ],
+      "title": "Total AC Yield",
+      "type": "stat"
     },
     {
       "datasource": {
@@ -446,50 +715,33 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "red",
+            "fixedColor": "orange",
             "mode": "fixed"
           },
-          "decimals": 0,
-          "max": 1,
-          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "orange",
                 "value": 0
-              },
-              {
-                "color": "yellow",
-                "value": 0.3
-              },
-              {
-                "color": "green",
-                "value": 0.8
               }
             ]
           },
-          "unit": "percentunit"
-        }
+          "unit": "watth"
+        },
+        "overrides": []
       },
       "gridPos": {
-        "h": 4,
-        "w": 3,
-        "x": 18,
-        "y": 0
+        "h": 3,
+        "w": 4,
+        "x": 4,
+        "y": 4
       },
-      "id": 7,
+      "id": 82,
       "options": {
-        "barShape": "rounded",
-        "barWidthFactor": 0.25,
-        "effects": {
-          "barGlow": true,
-          "centerGlow": true,
-          "gradient": true
-        },
-        "endpointMarker": "glow",
-        "minVizHeight": 75,
-        "minVizWidth": 75,
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
         "orientation": "auto",
         "reduceOptions": {
           "calcs": [
@@ -498,14 +750,7 @@
           "fields": "",
           "values": false
         },
-        "segmentCount": 1,
-        "segmentSpacing": 0.3,
-        "shape": "circle",
-        "showThresholdLabels": false,
-        "showThresholdMarkers": false,
-        "sizing": "auto",
-        "sparkline": true,
-        "textMode": "auto"
+        "textMode": "value"
       },
       "targets": [
         {
@@ -513,35 +758,137 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "fronius_site_autonomy_ratio",
-          "legendFormat": "Autonomy",
+          "expr": "sum(fronius_mppt_energy_watthours_total{module=~\"1|2\"})",
+          "legendFormat": "PV Yield",
           "refId": "A"
         }
       ],
-      "title": "Autonomy",
-      "type": "gauge"
+      "title": "Total PV Yield",
+      "type": "stat"
     },
     {
-      "id": 8,
-      "type": "stat",
-      "title": "Inverter State",
-      "gridPos": {
-        "x": 21,
-        "y": 0,
-        "w": 3,
-        "h": 4
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "semi-dark-red",
+            "mode": "fixed"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-red",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "watth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 8,
+        "y": 4
+      },
+      "id": 83,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
       "targets": [
         {
-          "refId": "A",
-          "expr": "fronius_inverter_operating_state",
-          "legendFormat": "State"
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_meter_energy_import_watthours_total",
+          "legendFormat": "Grid Import",
+          "refId": "A"
         }
       ],
+      "title": "Total Grid Import",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "watth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 12,
+        "y": 4
+      },
+      "id": 84,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_meter_energy_export_watthours_total",
+          "legendFormat": "Grid Export",
+          "refId": "A"
+        }
+      ],
+      "title": "Total Grid Export",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -549,41 +896,17 @@
           },
           "mappings": [
             {
-              "type": "value",
               "options": {
+                "0": {
+                  "color": "green",
+                  "text": "Active"
+                },
                 "1": {
-                  "text": "Off",
-                  "color": "text"
-                },
-                "2": {
-                  "text": "Sleeping",
-                  "color": "light-blue"
-                },
-                "3": {
-                  "text": "Starting",
-                  "color": "yellow"
-                },
-                "4": {
-                  "text": "Running (MPPT)",
-                  "color": "green"
-                },
-                "5": {
-                  "text": "Throttled",
-                  "color": "orange"
-                },
-                "6": {
-                  "text": "Shutting Down",
-                  "color": "yellow"
-                },
-                "7": {
-                  "text": "Fault",
-                  "color": "red"
-                },
-                "8": {
-                  "text": "Standby",
-                  "color": "light-blue"
+                  "color": "light-blue",
+                  "text": "Standby"
                 }
-              }
+              },
+              "type": "value"
             }
           ],
           "thresholds": {
@@ -591,13 +914,20 @@
             "steps": [
               {
                 "color": "text",
-                "value": null
+                "value": 0
               }
             ]
           }
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 16,
+        "y": 4
+      },
+      "id": 85,
       "options": {
         "colorMode": "background",
         "graphMode": "none",
@@ -611,57 +941,152 @@
           "values": false
         },
         "textMode": "value"
-      }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_battery_standby",
+          "legendFormat": "Battery Standby",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Standby",
+      "type": "stat"
     },
     {
-      "id": 10,
-      "type": "timeseries",
-      "title": "Site Power Flow",
-      "description": "PV generation, household load (shown positive), grid import (+)/export (\u2212), and battery discharge (+)/charge (\u2212).",
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 12,
-        "h": 9
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_site_power_pv_watts",
-          "legendFormat": "PV Generation"
-        },
-        {
-          "refId": "B",
-          "expr": "-fronius_site_power_load_watts",
-          "legendFormat": "House Load"
-        },
-        {
-          "refId": "C",
-          "expr": "fronius_site_power_grid_watts",
-          "legendFormat": "Grid (+Import / \u2212Export)"
-        },
-        {
-          "refId": "D",
-          "expr": "fronius_site_power_battery_watts",
-          "legendFormat": "Battery (+Discharge / \u2212Charge)"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "watt",
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "green",
+                  "text": "Grid-Tied"
+                },
+                "1": {
+                  "color": "orange",
+                  "text": "Backup Active"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 4,
+        "x": 20,
+        "y": 4
+      },
+      "id": 86,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_backup_mode",
+          "legendFormat": "Backup Mode",
+          "refId": "A"
+        }
+      ],
+      "title": "Backup Mode",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "PV generation, household load (shown positive), grid import (+)/export (\u2212), and battery discharge (+)/charge (\u2212).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
             "drawStyle": "line",
-            "lineInterpolation": "smooth",
-            "lineWidth": 1,
             "fillOpacity": 12,
             "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
             "showPoints": "never",
-            "spanNulls": false
-          }
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "watt"
         },
         "overrides": [
           {
@@ -673,8 +1098,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "semi-dark-yellow"
+                  "fixedColor": "semi-dark-yellow",
+                  "mode": "fixed"
                 }
               },
               {
@@ -692,8 +1117,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "light-blue"
+                  "fixedColor": "light-blue",
+                  "mode": "fixed"
                 }
               },
               {
@@ -711,8 +1136,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "semi-dark-red"
+                  "fixedColor": "semi-dark-red",
+                  "mode": "fixed"
                 }
               },
               {
@@ -730,8 +1155,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "green",
+                  "mode": "fixed"
                 }
               },
               {
@@ -742,48 +1167,131 @@
           }
         ]
       },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 7
+      },
+      "id": 10,
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
           "calcs": [
             "lastNotNull",
             "mean",
             "max"
-          ]
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
+          "hideZeros": false,
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_pv_watts",
+          "legendFormat": "PV Generation",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "-fronius_site_power_load_watts",
+          "legendFormat": "House Load",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_grid_watts",
+          "legendFormat": "Grid (+Import / \u2212Export)",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_battery_watts",
+          "legendFormat": "Battery (+Discharge / \u2212Charge)",
+          "refId": "D"
+        }
+      ],
+      "title": "Site Power Flow",
+      "type": "timeseries"
     },
     {
-      "id": 12,
-      "type": "netsage-sankey-panel",
-      "pluginVersion": "1.1.4",
-      "title": "Energy Flow",
-      "description": "Energy flows (Solar, Battery, Grid, Home) over the selected dashboard time range.",
-      "gridPos": {
-        "x": 12,
-        "y": 4,
-        "w": 7,
-        "h": 9
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "description": "Energy flows (Solar, Battery, Grid, Home) over the selected dashboard time range.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 7,
+        "x": 12,
+        "y": 7
+      },
+      "id": 12,
+      "options": {
+        "color": "blue",
+        "iteration": 10,
+        "labelSize": 10,
+        "monochrome": false,
+        "nodeColor": "transparent",
+        "nodePadding": 20,
+        "nodeWidth": 15,
+        "valueField": "Value"
+      },
+      "pluginVersion": "1.1.4",
       "targets": [
         {
-          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "editorMode": "code",
           "exemplar": false,
+          "expr": "label_replace(label_replace((sum(increase(fronius_inverter_battery_energy_charged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[$__range]))) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Battery\", \"\", \"\")\nor\nlabel_replace(label_replace(clamp_min(sum(increase(fronius_site_energy_watthours_total[$__range])) - (sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) - sum(increase(fronius_meter_energy_export_watthours_total[$__range])), 0) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace((sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) / 1000, \"src\", \"Battery\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_export_watthours_total[$__range])) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Grid\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_import_watthours_total[$__range])) / 1000, \"src\", \"Grid\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")",
           "format": "table",
           "instant": true,
           "range": false,
-          "expr": "label_replace(label_replace((sum(increase(fronius_inverter_battery_energy_charged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[$__range]))) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Battery\", \"\", \"\")\nor\nlabel_replace(label_replace(clamp_min(sum(increase(fronius_site_energy_watthours_total[$__range])) - (sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) - sum(increase(fronius_meter_energy_export_watthours_total[$__range])), 0) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace((sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) / 1000, \"src\", \"Battery\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_export_watthours_total[$__range])) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Grid\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_import_watthours_total[$__range])) / 1000, \"src\", \"Grid\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")"
+          "refId": "A"
         }
       ],
       "transformations": [
@@ -799,23 +1307,29 @@
             "includeByName": {},
             "indexByName": {
               "Time": 0,
-              "src": 1,
+              "Value": 3,
               "dst": 2,
-              "Value": 3
+              "src": 1
             },
             "renameByName": {
-              "dst": "To",
-              "src": "From"
+              "dst": " ",
+              "src": " "
             }
           }
         }
       ],
+      "type": "netsage-sankey-panel"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Cumulative energy totals over the active dashboard time window.",
       "fieldConfig": {
         "defaults": {
-          "unit": "kwatth",
-          "color": {
-            "mode": "continuous-viridis"
-          },
+          "decimals": 2,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -828,73 +1342,8 @@
                 "value": 80
               }
             ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "color": "blue",
-        "iteration": 10,
-        "labelSize": 14,
-        "monochrome": false,
-        "nodeColor": "transparent",
-        "nodePadding": 19,
-        "nodeWidth": 10,
-        "valueField": "Value"
-      }
-    },
-    {
-      "id": 11,
-      "type": "bargauge",
-      "title": "Energy Balance",
-      "description": "Cumulative energy totals over the active dashboard time window.",
-      "gridPos": {
-        "x": 19,
-        "y": 4,
-        "w": 5,
-        "h": 9
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "increase(fronius_site_energy_watthours_total[$__range]) / 1000",
-          "legendFormat": "AC Yield",
-          "instant": true
-        },
-        {
-          "refId": "B",
-          "expr": "increase(fronius_meter_energy_import_watthours_total[$__range]) / 1000",
-          "legendFormat": "Grid Import",
-          "instant": true
-        },
-        {
-          "refId": "C",
-          "expr": "increase(fronius_meter_energy_export_watthours_total[$__range]) / 1000",
-          "legendFormat": "Grid Export",
-          "instant": true
-        },
-        {
-          "refId": "D",
-          "expr": "(sum(increase(fronius_inverter_battery_energy_charged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[$__range]))) / 1000",
-          "legendFormat": "Battery Charged",
-          "instant": true
-        },
-        {
-          "refId": "E",
-          "expr": "(sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) / 1000",
-          "legendFormat": "Battery Discharged",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "kwatth",
-          "decimals": 2,
-          "min": 0
+          },
+          "unit": "kwatth"
         },
         "overrides": [
           {
@@ -906,8 +1355,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "semi-dark-yellow"
+                  "fixedColor": "semi-dark-yellow",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -921,8 +1370,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "semi-dark-red"
+                  "fixedColor": "semi-dark-red",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -936,8 +1385,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "green",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -951,8 +1400,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "light-blue"
+                  "fixedColor": "light-blue",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -966,16 +1415,30 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "purple"
+                  "fixedColor": "purple",
+                  "mode": "fixed"
                 }
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 6,
+        "w": 5,
+        "x": 19,
+        "y": 7
+      },
+      "id": 11,
       "options": {
         "displayMode": "gradient",
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "maxVizHeight": 300,
         "minVizHeight": 16,
         "minVizWidth": 8,
         "namePlacement": "auto",
@@ -988,8 +1451,65 @@
           "values": false
         },
         "showUnfilled": true,
+        "sizing": "auto",
+        "textMode": "auto",
         "valueMode": "color"
-      }
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "increase(fronius_site_energy_watthours_total[$__range]) / 1000",
+          "instant": true,
+          "legendFormat": "AC Yield",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "increase(fronius_meter_energy_import_watthours_total[$__range]) / 1000",
+          "instant": true,
+          "legendFormat": "Grid Import",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "increase(fronius_meter_energy_export_watthours_total[$__range]) / 1000",
+          "instant": true,
+          "legendFormat": "Grid Export",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum(increase(fronius_inverter_battery_energy_charged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[$__range]))) / 1000",
+          "instant": true,
+          "legendFormat": "Battery Charged",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) / 1000",
+          "instant": true,
+          "legendFormat": "Battery Discharged",
+          "refId": "E"
+        }
+      ],
+      "title": "Energy Balance",
+      "type": "bargauge"
     },
     {
       "collapsed": false,
@@ -999,8 +1519,7 @@
         "x": 0,
         "y": 13
       },
-      "id": 70,
-      "panels": [],
+      "id": 74,
       "title": "Last 30 Days",
       "type": "row"
     },
@@ -1050,13 +1569,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "PV Yield"
+              "options": "PV In",
+              "scope": "series"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "semi-dark-yellow",
+                  "fixedColor": "light-green",
                   "mode": "fixed"
                 }
               }
@@ -1065,7 +1585,8 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Battery Charge"
+              "options": "Battery In",
+              "scope": "series"
             },
             "properties": [
               {
@@ -1080,7 +1601,8 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Grid Import"
+              "options": "Grid In",
+              "scope": "series"
             },
             "properties": [
               {
@@ -1095,7 +1617,8 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "House Consumption"
+              "options": "Load Out",
+              "scope": "series"
             },
             "properties": [
               {
@@ -1114,7 +1637,8 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Battery Discharge"
+              "options": "Battery Out",
+              "scope": "series"
             },
             "properties": [
               {
@@ -1133,7 +1657,8 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Grid Export"
+              "options": "Grid Out",
+              "scope": "series"
             },
             "properties": [
               {
@@ -1157,7 +1682,7 @@
         "x": 0,
         "y": 14
       },
-      "hideTimeOverride": true,
+      "hideTimeOverride": false,
       "id": 71,
       "interval": "1d",
       "options": {
@@ -1185,6 +1710,7 @@
         "xTickLabelRotation": 0,
         "xTickLabelSpacing": 100
       },
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -1194,7 +1720,7 @@
           "editorMode": "code",
           "expr": "sum(increase(fronius_mppt_energy_watthours_total{module=~\"1|2\"}[1d] offset -1d)) / 1000",
           "instant": false,
-          "legendFormat": "PV Yield",
+          "legendFormat": "PV In",
           "range": true,
           "refId": "A"
         },
@@ -1204,33 +1730,9 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "(sum(increase(fronius_inverter_battery_energy_charged_watthours_total[1d] offset -1d)) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[1d] offset -1d))) / 1000",
+          "expr": "clamp_min(\n    sum(increase(fronius_site_energy_watthours_total[1d] offset -1d))\n  - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d))\n  + sum(increase(fronius_meter_energy_import_watthours_total[1d] offset -1d)), 0\n) / 1000",
           "instant": false,
-          "legendFormat": "Battery Charge",
-          "range": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "editorMode": "code",
-          "expr": "sum(increase(fronius_meter_energy_import_watthours_total[1d] offset -1d)) / 1000",
-          "instant": false,
-          "legendFormat": "Grid Import",
-          "range": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "editorMode": "code",
-          "expr": "clamp_min(sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)) + sum(increase(fronius_meter_energy_import_watthours_total[1d] offset -1d)), 0) / 1000",
-          "instant": false,
-          "legendFormat": "House Consumption",
+          "legendFormat": "Load Out",
           "range": true,
           "refId": "D"
         },
@@ -1240,11 +1742,11 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "(sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[1d] offset -1d)) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[1d] offset -1d))) / 1000",
+          "expr": "sum(increase(fronius_meter_energy_import_watthours_total[1d] offset -1d)) / 1000",
           "instant": false,
-          "legendFormat": "Battery Discharge",
+          "legendFormat": "Grid In",
           "range": true,
-          "refId": "E"
+          "refId": "C"
         },
         {
           "datasource": {
@@ -1254,9 +1756,33 @@
           "editorMode": "code",
           "expr": "sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)) / 1000",
           "instant": false,
-          "legendFormat": "Grid Export",
+          "legendFormat": "Grid Out",
           "range": true,
           "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(\n    sum(increase(fronius_inverter_battery_energy_charged_watthours_total[1d] offset -1d)) \n    or \n    sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[1d] offset -1d))\n) / 1000",
+          "instant": false,
+          "legendFormat": "Battery In",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(\n    sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[1d] offset -1d))\n    or\n    sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[1d] offset -1d))\n) / 1000",
+          "instant": false,
+          "legendFormat": "Battery Out",
+          "range": true,
+          "refId": "E"
         }
       ],
       "timeFrom": "30d",
@@ -1349,6 +1875,7 @@
           "sort": "none"
         }
       },
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -1453,6 +1980,7 @@
           "sort": "none"
         }
       },
+      "pluginVersion": "13.3.2",
       "targets": [
         {
           "datasource": {
@@ -1460,7 +1988,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "clamp_min(sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)), 0) / (sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) > 0)",
+          "expr": "clamp_min(\n    sum(increase(fronius_site_energy_watthours_total[1d] offset -1d))\n  - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)), 0\n)\n/ (sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) > 0)",
           "instant": false,
           "legendFormat": "Self-Consumption",
           "range": true,
@@ -1472,56 +2000,76 @@
       "type": "timeseries"
     },
     {
-      "id": 58,
-      "type": "row",
-      "title": "Solar Arrays",
       "collapsed": false,
       "gridPos": {
-        "x": 0,
-        "y": 20,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 20
       },
-      "panels": []
+      "id": 75,
+      "title": "Solar Arrays",
+      "type": "row"
     },
     {
-      "id": 21,
-      "type": "timeseries",
-      "title": "PV String Power",
-      "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 12,
-        "h": 7
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_mppt_power_watts{module=~\"1|2\"}",
-          "legendFormat": "{{name}}"
-        },
-        {
-          "refId": "B",
-          "expr": "fronius_site_power_pv_watts",
-          "legendFormat": "Total PV"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "watt",
-          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
             "drawStyle": "line",
-            "lineInterpolation": "smooth",
-            "lineWidth": 1,
             "fillOpacity": 18,
             "gradientMode": "opacity",
-            "showPoints": "never"
-          }
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "watt"
         },
         "overrides": [
           {
@@ -1533,8 +2081,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "semi-dark-yellow"
+                  "fixedColor": "semi-dark-yellow",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -1548,8 +2096,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "orange",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -1563,8 +2111,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "text"
+                  "fixedColor": "text",
+                  "mode": "fixed"
                 }
               },
               {
@@ -1589,60 +2137,113 @@
           }
         ]
       },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "id": 21,
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
           "calcs": [
             "lastNotNull",
             "mean",
             "max"
-          ]
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
+          "hideZeros": false,
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_mppt_power_watts{module=~\"1|2\"}",
+          "legendFormat": "{{name}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_pv_watts",
+          "legendFormat": "Total PV",
+          "refId": "B"
+        }
+      ],
+      "title": "PV String Power",
+      "type": "timeseries"
     },
     {
-      "id": 22,
-      "type": "timeseries",
-      "title": "PV String Voltage & Current",
-      "gridPos": {
-        "x": 12,
-        "y": 21,
-        "w": 12,
-        "h": 7
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_mppt_voltage_volts{module=~\"1|2\"}",
-          "legendFormat": "{{name}} Voltage"
-        },
-        {
-          "refId": "B",
-          "expr": "fronius_mppt_current_amperes{module=~\"1|2\"}",
-          "legendFormat": "{{name}} Current"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "volt",
-          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
             "drawStyle": "line",
+            "fillOpacity": 5,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
             "lineInterpolation": "smooth",
             "lineWidth": 1,
-            "fillOpacity": 5,
-            "showPoints": "never"
-          }
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "volt"
         },
         "overrides": [
           {
@@ -1673,79 +2274,125 @@
           }
         ]
       },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "id": 22,
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
           "calcs": [
             "lastNotNull",
             "max"
-          ]
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
+          "hideZeros": false,
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_mppt_voltage_volts{module=~\"1|2\"}",
+          "legendFormat": "{{name}} Voltage",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_mppt_current_amperes{module=~\"1|2\"}",
+          "legendFormat": "{{name}} Current",
+          "refId": "B"
+        }
+      ],
+      "title": "PV String Voltage & Current",
+      "type": "timeseries"
     },
     {
-      "id": 59,
-      "type": "row",
-      "title": "Battery \u2014 BYD HVS+",
       "collapsed": false,
       "gridPos": {
-        "x": 0,
-        "y": 28,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 28
       },
-      "panels": []
+      "id": 76,
+      "title": "Battery \u2014 BYD HVS+",
+      "type": "row"
     },
     {
-      "id": 31,
-      "type": "timeseries",
-      "title": "Battery SoC, Min Reserve & Power",
-      "gridPos": {
-        "x": 0,
-        "y": 29,
-        "w": 12,
-        "h": 8
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_soc_ratio",
-          "legendFormat": "SoC"
-        },
-        {
-          "refId": "B",
-          "expr": "fronius_storage_min_reserve_ratio",
-          "legendFormat": "Min Reserve"
-        },
-        {
-          "refId": "C",
-          "expr": "fronius_site_power_battery_watts",
-          "legendFormat": "Battery Power (+Dis / \u2212Chg)"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
             "drawStyle": "line",
-            "lineInterpolation": "smooth",
-            "lineWidth": 1,
             "fillOpacity": 18,
             "gradientMode": "opacity",
-            "showPoints": "never"
-          }
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "smooth",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "max": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "percentunit"
         },
         "overrides": [
           {
@@ -1757,8 +2404,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "green",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -1772,8 +2419,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "red",
+                  "mode": "fixed"
                 }
               },
               {
@@ -1807,12 +2454,10 @@
                 "value": "watt"
               },
               {
-                "id": "min",
-                "value": null
+                "id": "min"
               },
               {
-                "id": "max",
-                "value": null
+                "id": "max"
               },
               {
                 "id": "custom.axisPlacement",
@@ -1821,8 +2466,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "light-blue"
+                  "fixedColor": "light-blue",
+                  "mode": "fixed"
                 }
               },
               {
@@ -1837,75 +2482,122 @@
           }
         ]
       },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 29
+      },
+      "id": 31,
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
           "calcs": [
             "lastNotNull",
             "min",
             "max"
-          ]
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
+          "hideZeros": false,
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_soc_ratio",
+          "legendFormat": "SoC",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_min_reserve_ratio",
+          "legendFormat": "Min Reserve",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_battery_watts",
+          "legendFormat": "Battery Power (+Dis / \u2212Chg)",
+          "refId": "C"
+        }
+      ],
+      "title": "Battery SoC, Min Reserve & Power",
+      "type": "timeseries"
     },
     {
-      "id": 32,
-      "type": "timeseries",
-      "title": "BYD Cell Temperatures & Dynamic BMS Power Limits",
-      "description": "Cell temperatures (left) and dynamic BMS charge/discharge limits (right, showing thermal or SoC throttling).",
-      "gridPos": {
-        "x": 12,
-        "y": 29,
-        "w": 12,
-        "h": 8
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_cell_temperature_celsius",
-          "legendFormat": "Cell Avg"
-        },
-        {
-          "refId": "B",
-          "expr": "fronius_storage_cell_temperature_min_celsius",
-          "legendFormat": "Cell Min"
-        },
-        {
-          "refId": "C",
-          "expr": "fronius_storage_cell_temperature_max_celsius",
-          "legendFormat": "Cell Max"
-        },
-        {
-          "refId": "D",
-          "expr": "fronius_storage_power_charge_limit_watts",
-          "legendFormat": "BMS Charge Limit"
-        },
-        {
-          "refId": "E",
-          "expr": "fronius_storage_power_discharge_limit_watts",
-          "legendFormat": "BMS Discharge Limit"
-        }
-      ],
+      "description": "Cell temperatures (left) and dynamic BMS charge/discharge limits (right, showing thermal or SoC throttling).",
       "fieldConfig": {
         "defaults": {
-          "unit": "celsius",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
             "drawStyle": "line",
+            "fillOpacity": 5,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
             "lineInterpolation": "smooth",
             "lineWidth": 1,
-            "fillOpacity": 5,
-            "showPoints": "never"
-          }
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "celsius"
         },
         "overrides": [
           {
@@ -1917,8 +2609,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
+                  "fixedColor": "orange",
+                  "mode": "fixed"
                 }
               }
             ]
@@ -1932,8 +2624,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "light-blue"
+                  "fixedColor": "light-blue",
+                  "mode": "fixed"
                 }
               },
               {
@@ -1961,8 +2653,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
+                  "fixedColor": "red",
+                  "mode": "fixed"
                 }
               },
               {
@@ -1998,8 +2690,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "green",
+                  "mode": "fixed"
                 }
               },
               {
@@ -2029,8 +2721,8 @@
               {
                 "id": "color",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "purple"
+                  "fixedColor": "purple",
+                  "mode": "fixed"
                 }
               },
               {
@@ -2045,82 +2737,136 @@
           }
         ]
       },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 29
+      },
+      "id": 32,
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
           "calcs": [
             "lastNotNull",
             "min",
             "max"
-          ]
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
+          "hideZeros": false,
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_cell_temperature_celsius",
+          "legendFormat": "Cell Avg",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_cell_temperature_min_celsius",
+          "legendFormat": "Cell Min",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_cell_temperature_max_celsius",
+          "legendFormat": "Cell Max",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_power_charge_limit_watts",
+          "legendFormat": "BMS Charge Limit",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_power_discharge_limit_watts",
+          "legendFormat": "BMS Discharge Limit",
+          "refId": "E"
+        }
+      ],
+      "title": "BYD Cell Temperatures & Dynamic BMS Power Limits",
+      "type": "timeseries"
     },
     {
-      "id": 33,
-      "type": "state-timeline",
-      "title": "Battery Charge State Timeline",
-      "gridPos": {
-        "x": 0,
-        "y": 37,
-        "w": 12,
-        "h": 4
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_charge_status",
-          "legendFormat": "BYD HVS+"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
           "color": {
             "mode": "thresholds"
           },
+          "custom": {
+            "axisPlacement": "auto",
+            "fillOpacity": 70,
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
           "mappings": [
             {
-              "type": "value",
               "options": {
                 "1": {
-                  "text": "Off",
-                  "color": "text"
+                  "color": "text",
+                  "text": "Off"
                 },
                 "2": {
-                  "text": "Empty",
-                  "color": "red"
+                  "color": "red",
+                  "text": "Empty"
                 },
                 "3": {
-                  "text": "Discharging",
-                  "color": "green"
+                  "color": "green",
+                  "text": "Discharging"
                 },
                 "4": {
-                  "text": "Charging",
-                  "color": "light-blue"
+                  "color": "light-blue",
+                  "text": "Charging"
                 },
                 "5": {
-                  "text": "Full",
-                  "color": "semi-dark-green"
+                  "color": "semi-dark-green",
+                  "text": "Full"
                 },
                 "6": {
-                  "text": "Holding",
-                  "color": "purple"
+                  "color": "purple",
+                  "text": "Holding"
                 },
                 "7": {
-                  "text": "Testing",
-                  "color": "yellow"
+                  "color": "yellow",
+                  "text": "Testing"
                 }
-              }
+              },
+              "type": "value"
             }
           ],
           "thresholds": {
@@ -2128,61 +2874,70 @@
             "steps": [
               {
                 "color": "text",
-                "value": null
+                "value": 0
               }
             ]
           }
         },
         "overrides": []
       },
+      "gridPos": {
+        "h": 4,
+        "w": 12,
+        "x": 0,
+        "y": 37
+      },
+      "id": 33,
       "options": {
-        "mergeValues": true,
-        "showValue": "auto",
         "alignValue": "center",
         "legend": {
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": false
         },
+        "mergeValues": true,
+        "rowHeight": 0.9,
+        "showValue": "auto",
         "tooltip": {
-          "mode": "single"
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
         }
-      }
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_charge_status",
+          "legendFormat": "BYD HVS+",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Charge State Timeline",
+      "type": "state-timeline"
     },
     {
-      "id": 34,
-      "type": "stat",
-      "title": "State of Health",
-      "gridPos": {
-        "x": 12,
-        "y": 37,
-        "w": 3,
-        "h": 4
-      },
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_soh_ratio or (fronius_storage_capacity_maximum_watthours / fronius_storage_capacity_designed_watthours)",
-          "legendFormat": "SoH"
-        }
-      ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "decimals": 1,
           "color": {
             "mode": "thresholds"
           },
+          "decimals": 1,
+          "max": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "red",
-                "value": null
+                "value": 0
               },
               {
                 "color": "yellow",
@@ -2193,210 +2948,279 @@
                 "value": 0.9
               }
             ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 35,
-      "type": "stat",
-      "title": "Usable Capacity",
-      "gridPos": {
-        "x": 15,
-        "y": 37,
-        "w": 3,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_capacity_maximum_watthours / 1000",
-          "legendFormat": "Capacity"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "kwatth",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 36,
-      "type": "stat",
-      "title": "Battery Voltage",
-      "gridPos": {
-        "x": 18,
-        "y": 37,
-        "w": 3,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_voltage_dc_volts",
-          "legendFormat": "DC Voltage"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "volt",
-          "decimals": 1,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "light-blue"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 37,
-      "type": "stat",
-      "title": "Battery Current",
-      "gridPos": {
-        "x": 21,
-        "y": 37,
-        "w": 3,
-        "h": 4
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_current_dc_amperes",
-          "legendFormat": "DC Current"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "amp",
-          "decimals": 2,
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "value"
-      }
-    },
-    {
-      "id": 60,
-      "type": "row",
-      "title": "Grid & 3-Phase Electrical",
-      "collapsed": true,
-      "gridPos": {
-        "x": 0,
-        "y": 41,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [
-        {
-          "id": 41,
-          "type": "timeseries",
-          "title": "Smart Meter Active Power per Phase",
-          "gridPos": {
-            "x": 0,
-            "y": 42,
-            "w": 12,
-            "h": 7
           },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 37
+      },
+      "id": 34,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_meter_power_active_watts",
-              "legendFormat": "{{phase}}"
-            },
-            {
-              "refId": "B",
-              "expr": "fronius_meter_power_active_total_watts",
-              "legendFormat": "Total"
-            }
+          "expr": "fronius_storage_soh_ratio or (fronius_storage_capacity_maximum_watthours / fronius_storage_capacity_designed_watthours)",
+          "legendFormat": "SoH",
+          "refId": "A"
+        }
+      ],
+      "title": "State of Health",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "text",
+            "mode": "fixed"
+          },
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 37
+      },
+      "id": 35,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
           ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_capacity_maximum_watthours / 1000",
+          "legendFormat": "Capacity",
+          "refId": "A"
+        }
+      ],
+      "title": "Usable Capacity",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "light-blue",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "volt"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 37
+      },
+      "id": 36,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_voltage_dc_volts",
+          "legendFormat": "DC Voltage",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Voltage",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "amp"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 37
+      },
+      "id": 37,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_current_dc_amperes",
+          "legendFormat": "DC Current",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery Current",
+      "type": "stat"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 41
+      },
+      "id": 77,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "fieldConfig": {
             "defaults": {
-              "unit": "watt",
               "custom": {
                 "drawStyle": "line",
+                "fillOpacity": 8,
                 "lineInterpolation": "smooth",
                 "lineWidth": 1,
-                "fillOpacity": 8,
                 "showPoints": "never"
-              }
+              },
+              "unit": "watt"
             },
             "overrides": [
               {
@@ -2408,8 +3232,8 @@
                   {
                     "id": "color",
                     "value": {
-                      "mode": "fixed",
-                      "fixedColor": "text"
+                      "fixedColor": "text",
+                      "mode": "fixed"
                     }
                   },
                   {
@@ -2434,59 +3258,68 @@
               }
             ]
           },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 42
+          },
+          "id": 41,
           "options": {
             "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
               "calcs": [
                 "lastNotNull",
                 "mean",
                 "max"
-              ]
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
             },
             "tooltip": {
               "mode": "multi",
               "sort": "desc"
             }
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_meter_power_active_watts",
+              "legendFormat": "{{phase}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_meter_power_active_total_watts",
+              "legendFormat": "Total",
+              "refId": "B"
+            }
+          ],
+          "title": "Smart Meter Active Power per Phase",
+          "type": "timeseries"
         },
         {
-          "id": 42,
-          "type": "timeseries",
-          "title": "Grid Phase Voltages & Frequency",
-          "gridPos": {
-            "x": 12,
-            "y": 42,
-            "w": 12,
-            "h": 7
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_meter_voltage_ac_volts",
-              "legendFormat": "{{phase}}"
-            },
-            {
-              "refId": "B",
-              "expr": "fronius_meter_frequency_hertz",
-              "legendFormat": "Frequency"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "volt",
               "custom": {
                 "drawStyle": "line",
+                "fillOpacity": 0,
                 "lineInterpolation": "smooth",
                 "lineWidth": 1,
-                "fillOpacity": 0,
                 "showPoints": "never"
-              }
+              },
+              "unit": "volt"
             },
             "overrides": [
               {
@@ -2506,8 +3339,8 @@
                   {
                     "id": "color",
                     "value": {
-                      "mode": "fixed",
-                      "fixedColor": "purple"
+                      "fixedColor": "purple",
+                      "mode": "fixed"
                     }
                   },
                   {
@@ -2528,59 +3361,68 @@
               }
             ]
           },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 42
+          },
+          "id": 42,
           "options": {
             "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
               "calcs": [
                 "lastNotNull",
                 "min",
                 "max"
-              ]
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
             },
             "tooltip": {
               "mode": "multi",
               "sort": "desc"
             }
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_meter_voltage_ac_volts",
+              "legendFormat": "{{phase}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_meter_frequency_hertz",
+              "legendFormat": "Frequency",
+              "refId": "B"
+            }
+          ],
+          "title": "Grid Phase Voltages & Frequency",
+          "type": "timeseries"
         },
         {
-          "id": 43,
-          "type": "timeseries",
-          "title": "Smart Meter Currents & Power Factor",
-          "gridPos": {
-            "x": 0,
-            "y": 49,
-            "w": 12,
-            "h": 7
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_meter_current_ac_amperes",
-              "legendFormat": "{{phase}}"
-            },
-            {
-              "refId": "B",
-              "expr": "fronius_meter_power_factor",
-              "legendFormat": "Power Factor"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "amp",
               "custom": {
                 "drawStyle": "line",
+                "fillOpacity": 5,
                 "lineInterpolation": "smooth",
                 "lineWidth": 1,
-                "fillOpacity": 5,
                 "showPoints": "never"
-              }
+              },
+              "unit": "amp"
             },
             "overrides": [
               {
@@ -2608,8 +3450,8 @@
                   {
                     "id": "color",
                     "value": {
-                      "mode": "fixed",
-                      "fixedColor": "yellow"
+                      "fixedColor": "yellow",
+                      "mode": "fixed"
                     }
                   },
                   {
@@ -2630,64 +3472,68 @@
               }
             ]
           },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 49
+          },
+          "id": 43,
           "options": {
             "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
               "calcs": [
                 "lastNotNull",
                 "mean",
                 "max"
-              ]
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
             },
             "tooltip": {
               "mode": "multi",
               "sort": "desc"
             }
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_meter_current_ac_amperes",
+              "legendFormat": "{{phase}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_meter_power_factor",
+              "legendFormat": "Power Factor",
+              "refId": "B"
+            }
+          ],
+          "title": "Smart Meter Currents & Power Factor",
+          "type": "timeseries"
         },
         {
-          "id": 44,
-          "type": "timeseries",
-          "title": "Inverter AC Active / Reactive Power & Phase Currents",
-          "gridPos": {
-            "x": 12,
-            "y": 49,
-            "w": 12,
-            "h": 7
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_inverter_power_active_watts",
-              "legendFormat": "AC Active Power"
-            },
-            {
-              "refId": "B",
-              "expr": "fronius_inverter_power_reactive_volt_amperes_reactive",
-              "legendFormat": "AC Reactive Power"
-            },
-            {
-              "refId": "C",
-              "expr": "fronius_inverter_current_ac_amperes",
-              "legendFormat": "Inverter {{phase}}"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "watt",
               "custom": {
                 "drawStyle": "line",
+                "fillOpacity": 6,
                 "lineInterpolation": "smooth",
                 "lineWidth": 1,
-                "fillOpacity": 6,
                 "showPoints": "never"
-              }
+              },
+              "unit": "watt"
             },
             "overrides": [
               {
@@ -2742,72 +3588,90 @@
               }
             ]
           },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 49
+          },
+          "id": 44,
           "options": {
             "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
               "calcs": [
                 "lastNotNull",
                 "max"
-              ]
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
             },
             "tooltip": {
               "mode": "multi",
               "sort": "desc"
             }
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_power_active_watts",
+              "legendFormat": "AC Active Power",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_power_reactive_volt_amperes_reactive",
+              "legendFormat": "AC Reactive Power",
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_current_ac_amperes",
+              "legendFormat": "Inverter {{phase}}",
+              "refId": "C"
+            }
+          ],
+          "title": "Inverter AC Active / Reactive Power & Phase Currents",
+          "type": "timeseries"
         }
-      ]
+      ],
+      "title": "Grid & 3-Phase Electrical",
+      "type": "row"
     },
     {
-      "id": 61,
-      "type": "row",
-      "title": "Inverter Thermal, Health & Exporter Diagnostics",
       "collapsed": true,
       "gridPos": {
-        "x": 0,
-        "y": 42,
+        "h": 1,
         "w": 24,
-        "h": 1
+        "x": 0,
+        "y": 42
       },
+      "id": 78,
       "panels": [
         {
-          "id": 51,
-          "type": "timeseries",
-          "title": "Inverter Temperatures & Cooling Fans",
-          "gridPos": {
-            "x": 0,
-            "y": 43,
-            "w": 12,
-            "h": 7
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_inverter_temperature_celsius",
-              "legendFormat": "{{sensor}}"
-            },
-            {
-              "refId": "B",
-              "expr": "fronius_inverter_fan_speed_ratio",
-              "legendFormat": "Fan {{fan}}"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "celsius",
               "custom": {
                 "drawStyle": "line",
+                "fillOpacity": 5,
                 "lineInterpolation": "smooth",
                 "lineWidth": 1,
-                "fillOpacity": 5,
                 "showPoints": "never"
-              }
+              },
+              "unit": "celsius"
             },
             "overrides": [
               {
@@ -2850,43 +3714,57 @@
               }
             ]
           },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 43
+          },
+          "id": 51,
           "options": {
             "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
               "calcs": [
                 "lastNotNull",
                 "max"
-              ]
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
             },
             "tooltip": {
               "mode": "multi",
               "sort": "desc"
             }
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_temperature_celsius",
+              "legendFormat": "{{sensor}}",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_fan_speed_ratio",
+              "legendFormat": "Fan {{fan}}",
+              "refId": "B"
+            }
+          ],
+          "title": "Inverter Temperatures & Cooling Fans",
+          "type": "timeseries"
         },
         {
-          "id": 52,
-          "type": "state-timeline",
-          "title": "Inverter Operating State Timeline",
-          "gridPos": {
-            "x": 12,
-            "y": 43,
-            "w": 12,
-            "h": 7
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_inverter_operating_state",
-              "legendFormat": "GEN24"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2894,94 +3772,96 @@
               },
               "mappings": [
                 {
-                  "type": "value",
                   "options": {
                     "1": {
-                      "text": "Off",
-                      "color": "text"
+                      "color": "text",
+                      "text": "Off"
                     },
                     "2": {
-                      "text": "Sleeping",
-                      "color": "light-blue"
+                      "color": "light-blue",
+                      "text": "Sleeping"
                     },
                     "3": {
-                      "text": "Starting",
-                      "color": "yellow"
+                      "color": "yellow",
+                      "text": "Starting"
                     },
                     "4": {
-                      "text": "MPPT",
-                      "color": "green"
+                      "color": "green",
+                      "text": "MPPT"
                     },
                     "5": {
-                      "text": "Throttled",
-                      "color": "orange"
+                      "color": "orange",
+                      "text": "Throttled"
                     },
                     "6": {
-                      "text": "Shutting Down",
-                      "color": "yellow"
+                      "color": "yellow",
+                      "text": "Shutting Down"
                     },
                     "7": {
-                      "text": "Fault",
-                      "color": "red"
+                      "color": "red",
+                      "text": "Fault"
                     },
                     "8": {
-                      "text": "Standby",
-                      "color": "purple"
+                      "color": "purple",
+                      "text": "Standby"
                     }
-                  }
+                  },
+                  "type": "value"
                 }
               ],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "text",
-                    "value": null
+                    "color": "text"
                   }
                 ]
               }
-            },
-            "overrides": []
+            }
           },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 43
+          },
+          "id": 52,
           "options": {
-            "mergeValues": true,
-            "showValue": "auto",
             "alignValue": "center",
             "legend": {
               "displayMode": "list",
               "placement": "bottom",
               "showLegend": false
             },
+            "mergeValues": true,
+            "showValue": "auto",
             "tooltip": {
               "mode": "single"
             }
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_operating_state",
+              "legendFormat": "GEN24",
+              "refId": "A"
+            }
+          ],
+          "title": "Inverter Operating State Timeline",
+          "type": "state-timeline"
         },
         {
-          "id": 53,
-          "type": "stat",
-          "title": "PV Insulation Resistance",
-          "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of M\u03a9.",
-          "gridPos": {
-            "x": 0,
-            "y": 50,
-            "w": 6,
-            "h": 5
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_inverter_insulation_resistance_ohms",
-              "legendFormat": "R_iso"
-            }
-          ],
+          "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of M\u03a9.",
           "fieldConfig": {
             "defaults": {
-              "unit": "ohm",
               "color": {
                 "mode": "thresholds"
               },
@@ -2989,8 +3869,7 @@
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
-                    "value": null
+                    "color": "red"
                   },
                   {
                     "color": "orange",
@@ -3001,10 +3880,17 @@
                     "value": 10000000
                   }
                 ]
-              }
-            },
-            "overrides": []
+              },
+              "unit": "ohm"
+            }
           },
+          "gridPos": {
+            "h": 5,
+            "w": 6,
+            "x": 0,
+            "y": 50
+          },
+          "id": 53,
           "options": {
             "colorMode": "value",
             "graphMode": "area",
@@ -3017,39 +3903,43 @@
               "values": false
             },
             "textMode": "value"
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_insulation_resistance_ohms",
+              "legendFormat": "R_iso",
+              "refId": "A"
+            }
+          ],
+          "title": "PV Insulation Resistance",
+          "type": "stat"
         },
         {
-          "id": 54,
-          "type": "stat",
-          "title": "Inverter Uptime",
-          "gridPos": {
-            "x": 6,
-            "y": 50,
-            "w": 3,
-            "h": 5
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_inverter_uptime_seconds_total",
-              "legendFormat": "Uptime"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "dtdurations",
               "color": {
-                "mode": "fixed",
-                "fixedColor": "text"
-              }
-            },
-            "overrides": []
+                "fixedColor": "text",
+                "mode": "fixed"
+              },
+              "unit": "dtdurations"
+            }
           },
+          "gridPos": {
+            "h": 5,
+            "w": 3,
+            "x": 6,
+            "y": 50
+          },
+          "id": 54,
           "options": {
             "colorMode": "value",
             "graphMode": "none",
@@ -3062,30 +3952,28 @@
               "values": false
             },
             "textMode": "value"
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_uptime_seconds_total",
+              "legendFormat": "Uptime",
+              "refId": "A"
+            }
+          ],
+          "title": "Inverter Uptime",
+          "type": "stat"
         },
         {
-          "id": 55,
-          "type": "stat",
-          "title": "Inverter Code",
-          "description": "DeviceStatus.ErrorCode (0 = OK, 1175 = too little DC power / night sleep).",
-          "gridPos": {
-            "x": 9,
-            "y": 50,
-            "w": 3,
-            "h": 5
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_inverter_error_code",
-              "legendFormat": "Code"
-            }
-          ],
+          "description": "DeviceStatus.ErrorCode (0 = OK, 1175 = too little DC power / night sleep).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3093,25 +3981,24 @@
               },
               "mappings": [
                 {
-                  "type": "value",
                   "options": {
                     "0": {
-                      "text": "OK (0)",
-                      "color": "green"
+                      "color": "green",
+                      "text": "OK (0)"
                     },
                     "1175": {
-                      "text": "Sleep (1175)",
-                      "color": "light-blue"
+                      "color": "light-blue",
+                      "text": "Sleep (1175)"
                     }
-                  }
+                  },
+                  "type": "value"
                 }
               ],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "green",
-                    "value": null
+                    "color": "green"
                   },
                   {
                     "color": "orange",
@@ -3119,9 +4006,15 @@
                   }
                 ]
               }
-            },
-            "overrides": []
+            }
           },
+          "gridPos": {
+            "h": 5,
+            "w": 3,
+            "x": 9,
+            "y": 50
+          },
+          "id": 55,
           "options": {
             "colorMode": "background",
             "graphMode": "none",
@@ -3134,29 +4027,27 @@
               "values": false
             },
             "textMode": "value"
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_error_code",
+              "legendFormat": "Code",
+              "refId": "A"
+            }
+          ],
+          "title": "Inverter Code",
+          "type": "stat"
         },
         {
-          "id": 56,
-          "type": "stat",
-          "title": "Exporter Sources",
-          "gridPos": {
-            "x": 12,
-            "y": 50,
-            "w": 4,
-            "h": 5
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_up",
-              "legendFormat": "{{source}}"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3164,25 +4055,24 @@
               },
               "mappings": [
                 {
-                  "type": "value",
                   "options": {
                     "0": {
-                      "text": "DOWN",
-                      "color": "red"
+                      "color": "red",
+                      "text": "DOWN"
                     },
                     "1": {
-                      "text": "UP",
-                      "color": "green"
+                      "color": "green",
+                      "text": "UP"
                     }
-                  }
+                  },
+                  "type": "value"
                 }
               ],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
-                    "value": null
+                    "color": "red"
                   },
                   {
                     "color": "green",
@@ -3190,9 +4080,15 @@
                   }
                 ]
               }
-            },
-            "overrides": []
+            }
           },
+          "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 12,
+            "y": 50
+          },
+          "id": 56,
           "options": {
             "colorMode": "background",
             "graphMode": "none",
@@ -3206,60 +4102,131 @@
               "values": false
             },
             "textMode": "value_and_name"
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_up",
+              "legendFormat": "{{source}}",
+              "refId": "A"
+            }
+          ],
+          "title": "Exporter Sources",
+          "type": "stat"
         },
         {
-          "id": 57,
-          "type": "timeseries",
-          "title": "Exporter Scrape Duration",
-          "gridPos": {
-            "x": 16,
-            "y": 50,
-            "w": 8,
-            "h": 5
-          },
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "fronius_scrape_duration_seconds",
-              "legendFormat": "{{source}}"
-            }
-          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "s",
-              "min": 0,
               "custom": {
                 "drawStyle": "line",
+                "fillOpacity": 10,
                 "lineInterpolation": "smooth",
                 "lineWidth": 1,
-                "fillOpacity": 10,
                 "showPoints": "never"
-              }
-            },
-            "overrides": []
+              },
+              "min": 0,
+              "unit": "s"
+            }
           },
+          "gridPos": {
+            "h": 5,
+            "w": 8,
+            "x": 16,
+            "y": 50
+          },
+          "id": 57,
           "options": {
             "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true,
               "calcs": [
                 "lastNotNull",
                 "mean"
-              ]
+              ],
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
             },
             "tooltip": {
               "mode": "multi",
               "sort": "desc"
             }
-          }
+          },
+          "pluginVersion": "",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_scrape_duration_seconds",
+              "legendFormat": "{{source}}",
+              "refId": "A"
+            }
+          ],
+          "title": "Exporter Scrape Duration",
+          "type": "timeseries"
         }
-      ]
+      ],
+      "title": "Inverter Thermal, Health & Exporter Diagnostics",
+      "type": "row"
     }
-  ]
+  ],
+  "preload": false,
+  "refresh": "15s",
+  "schemaVersion": 42,
+  "tags": [
+    "fronius",
+    "gen24",
+    "byd",
+    "solar",
+    "battery"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allowCustomValue": true,
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "label": "Datasource",
+        "multi": false,
+        "name": "datasource",
+        "options": [],
+        "query": "prometheus",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "type": "datasource"
+      }
+    ]
+  },
+  "time": {
+    "from": "now/d+6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "1d"
+    ]
+  },
+  "timezone": "browser",
+  "title": "Fronius GEN24 & BYD HVS+",
+  "uid": "fronius-gen24",
+  "weekStart": ""
 }
