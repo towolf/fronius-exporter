@@ -450,7 +450,7 @@
       "id": 12,
       "type": "netsage-sankey-panel",
       "pluginVersion": "1.1.4",
-      "title": "Energy Flow (Selected Range)",
+      "title": "Energy Flow",
       "description": "Energy flows (Solar, Battery, Grid, Home) over the selected dashboard time range.",
       "gridPos": { "x": 12, "y": 4, "w": 7, "h": 9 },
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
@@ -517,7 +517,7 @@
     {
       "id": 11,
       "type": "bargauge",
-      "title": "Energy Balance (Selected Range)",
+      "title": "Energy Balance",
       "description": "Cumulative energy totals over the active dashboard time window.",
       "gridPos": { "x": 19, "y": 4, "w": 5, "h": 9 },
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
@@ -596,7 +596,7 @@
     {
       "id": 20,
       "type": "row",
-      "title": "Solar Arrays (MPPT Strings)",
+      "title": "Solar Arrays",
       "collapsed": false,
       "gridPos": { "x": 0, "y": 13, "w": 24, "h": 1 },
       "panels": []
@@ -604,7 +604,7 @@
     {
       "id": 21,
       "type": "timeseries",
-      "title": "PV String Power (MPPT 1 & 2)",
+      "title": "PV String Power",
       "gridPos": { "x": 0, "y": 14, "w": 12, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
@@ -1066,7 +1066,7 @@
     {
       "id": 40,
       "type": "row",
-      "title": "Grid & 3-Phase Electrical (Smart Meter & Inverter)",
+      "title": "Grid & 3-Phase Electrical",
       "collapsed": true,
       "gridPos": { "x": 0, "y": 34, "w": 24, "h": 1 },
       "panels": [
@@ -1124,7 +1124,7 @@
         {
           "id": 42,
           "type": "timeseries",
-          "title": "Grid Phase Voltages (L1–L3) & Frequency",
+          "title": "Grid Phase Voltages & Frequency",
           "gridPos": { "x": 12, "y": 35, "w": 12, "h": 7 },
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
           "targets": [
