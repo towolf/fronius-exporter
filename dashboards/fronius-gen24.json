@@ -58,8 +58,16 @@
       "id": 1,
       "type": "stat",
       "title": "PV Power",
-      "gridPos": { "x": 0, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -71,12 +79,21 @@
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "color": { "mode": "fixed", "fixedColor": "semi-dark-yellow" },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "semi-dark-yellow"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "text", "value": null },
-              { "color": "semi-dark-yellow", "value": 10 }
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "semi-dark-yellow",
+                "value": 10
+              }
             ]
           }
         },
@@ -87,7 +104,13 @@
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
@@ -95,8 +118,16 @@
       "id": 2,
       "type": "stat",
       "title": "House Load",
-      "gridPos": { "x": 3, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -108,7 +139,10 @@
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "color": { "mode": "fixed", "fixedColor": "light-blue" }
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
         },
         "overrides": []
       },
@@ -117,7 +151,13 @@
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
@@ -126,8 +166,16 @@
       "type": "stat",
       "title": "Grid Power",
       "description": "Positive = importing from grid, negative = exporting to grid.",
-      "gridPos": { "x": 6, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -139,14 +187,28 @@
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": null },
-              { "color": "text", "value": -10 },
-              { "color": "orange", "value": 10 },
-              { "color": "red", "value": 3000 }
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "text",
+                "value": -10
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 3000
+              }
             ]
           }
         },
@@ -157,7 +219,13 @@
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
@@ -166,8 +234,16 @@
       "type": "stat",
       "title": "Battery Power",
       "description": "Positive = discharging to house, negative = charging battery.",
-      "gridPos": { "x": 9, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -179,13 +255,24 @@
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "light-blue", "value": null },
-              { "color": "text", "value": -10 },
-              { "color": "green", "value": 10 }
+              {
+                "color": "light-blue",
+                "value": null
+              },
+              {
+                "color": "text",
+                "value": -10
+              },
+              {
+                "color": "green",
+                "value": 10
+              }
             ]
           }
         },
@@ -196,55 +283,117 @@
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
     {
-      "id": 5,
-      "type": "gauge",
-      "title": "Battery SoC",
-      "gridPos": { "x": 12, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_storage_soc_ratio",
-          "legendFormat": "SoC"
-        }
-      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
+          "color": {
+            "fixedColor": "blue",
+            "mode": "fixed"
+          },
           "decimals": 1,
-          "color": { "mode": "thresholds" },
+          "max": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "orange", "value": 0.1 },
-              { "color": "yellow", "value": 0.25 },
-              { "color": "green", "value": 0.4 }
+              {
+                "color": "red",
+                "value": 0
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "yellow",
+                "value": 0.25
+              },
+              {
+                "color": "green",
+                "value": 0.4
+              }
             ]
-          }
-        },
-        "overrides": []
+          },
+          "unit": "percentunit"
+        }
       },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 0
+      },
+      "id": 5,
       "options": {
+        "barShape": "rounded",
+        "barWidthFactor": 0.25,
+        "effects": {
+          "barGlow": true,
+          "centerGlow": true,
+          "gradient": true
+        },
+        "endpointMarker": "glow",
+        "minVizHeight": 75,
+        "minVizWidth": 75,
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "segmentCount": 10,
+        "segmentSpacing": 0.15,
+        "shape": "circle",
         "showThresholdLabels": false,
-        "showThresholdMarkers": true
-      }
+        "showThresholdMarkers": false,
+        "sizing": "auto",
+        "sparkline": true,
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_storage_soc_ratio",
+          "legendFormat": "SoC",
+          "refId": "A"
+        }
+      ],
+      "title": "Battery SoC",
+      "type": "gauge"
     },
     {
       "id": 6,
       "type": "stat",
       "title": "Stored Energy",
-      "gridPos": { "x": 15, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -255,13 +404,20 @@
       "fieldConfig": {
         "defaults": {
           "unit": "kwatth",
-          "decimals": 2,
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "orange", "value": null },
-              { "color": "green", "value": 2 }
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 2
+              }
             ]
           }
         },
@@ -272,54 +428,113 @@
         "graphMode": "area",
         "justifyMode": "auto",
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
     {
-      "id": 7,
-      "type": "gauge",
-      "title": "Autonomy",
-      "gridPos": { "x": 18, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "fronius_site_autonomy_ratio",
-          "legendFormat": "Autonomy"
-        }
-      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
+          "color": {
+            "fixedColor": "red",
+            "mode": "fixed"
+          },
           "decimals": 0,
-          "color": { "mode": "thresholds" },
+          "max": 1,
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "orange", "value": null },
-              { "color": "yellow", "value": 0.3 },
-              { "color": "green", "value": 0.8 }
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "yellow",
+                "value": 0.3
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              }
             ]
-          }
-        },
-        "overrides": []
+          },
+          "unit": "percentunit"
+        }
       },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 0
+      },
+      "id": 7,
       "options": {
+        "barShape": "rounded",
+        "barWidthFactor": 0.25,
+        "effects": {
+          "barGlow": true,
+          "centerGlow": true,
+          "gradient": true
+        },
+        "endpointMarker": "glow",
+        "minVizHeight": 75,
+        "minVizWidth": 75,
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "segmentCount": 1,
+        "segmentSpacing": 0.3,
+        "shape": "circle",
         "showThresholdLabels": false,
-        "showThresholdMarkers": true
-      }
+        "showThresholdMarkers": false,
+        "sizing": "auto",
+        "sparkline": true,
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_autonomy_ratio",
+          "legendFormat": "Autonomy",
+          "refId": "A"
+        }
+      ],
+      "title": "Autonomy",
+      "type": "gauge"
     },
     {
       "id": 8,
       "type": "stat",
       "title": "Inverter State",
-      "gridPos": { "x": 21, "y": 0, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 21,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -329,26 +544,55 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "mappings": [
             {
               "type": "value",
               "options": {
-                "1": { "text": "Off", "color": "text" },
-                "2": { "text": "Sleeping", "color": "light-blue" },
-                "3": { "text": "Starting", "color": "yellow" },
-                "4": { "text": "Running (MPPT)", "color": "green" },
-                "5": { "text": "Throttled", "color": "orange" },
-                "6": { "text": "Shutting Down", "color": "yellow" },
-                "7": { "text": "Fault", "color": "red" },
-                "8": { "text": "Standby", "color": "light-blue" }
+                "1": {
+                  "text": "Off",
+                  "color": "text"
+                },
+                "2": {
+                  "text": "Sleeping",
+                  "color": "light-blue"
+                },
+                "3": {
+                  "text": "Starting",
+                  "color": "yellow"
+                },
+                "4": {
+                  "text": "Running (MPPT)",
+                  "color": "green"
+                },
+                "5": {
+                  "text": "Throttled",
+                  "color": "orange"
+                },
+                "6": {
+                  "text": "Shutting Down",
+                  "color": "yellow"
+                },
+                "7": {
+                  "text": "Fault",
+                  "color": "red"
+                },
+                "8": {
+                  "text": "Standby",
+                  "color": "light-blue"
+                }
               }
             }
           ],
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "text", "value": null }
+              {
+                "color": "text",
+                "value": null
+              }
             ]
           }
         },
@@ -359,7 +603,13 @@
         "graphMode": "none",
         "justifyMode": "center",
         "orientation": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
@@ -367,9 +617,17 @@
       "id": 10,
       "type": "timeseries",
       "title": "Site Power Flow",
-      "description": "PV generation, household load (shown positive), grid import (+)/export (−), and battery discharge (+)/charge (−).",
-      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 9 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "description": "PV generation, household load (shown positive), grid import (+)/export (\u2212), and battery discharge (+)/charge (\u2212).",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -384,12 +642,12 @@
         {
           "refId": "C",
           "expr": "fronius_site_power_grid_watts",
-          "legendFormat": "Grid (+Import / −Export)"
+          "legendFormat": "Grid (+Import / \u2212Export)"
         },
         {
           "refId": "D",
           "expr": "fronius_site_power_battery_watts",
-          "legendFormat": "Battery (+Discharge / −Charge)"
+          "legendFormat": "Battery (+Discharge / \u2212Charge)"
         }
       ],
       "fieldConfig": {
@@ -407,31 +665,79 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "PV Generation" },
+            "matcher": {
+              "id": "byName",
+              "options": "PV Generation"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "semi-dark-yellow" } },
-              { "id": "custom.fillOpacity", "value": 24 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-yellow"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 24
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "House Load" },
+            "matcher": {
+              "id": "byName",
+              "options": "House Load"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "light-blue" } },
-              { "id": "custom.fillOpacity", "value": 8 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 8
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "Grid (+Import / −Export)" },
+            "matcher": {
+              "id": "byName",
+              "options": "Grid (+Import / \u2212Export)"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "semi-dark-red" } },
-              { "id": "custom.fillOpacity", "value": 10 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-red"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 10
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "Battery (+Discharge / −Charge)" },
+            "matcher": {
+              "id": "byName",
+              "options": "Battery (+Discharge / \u2212Charge)"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } },
-              { "id": "custom.fillOpacity", "value": 16 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 16
+              }
             ]
           }
         ]
@@ -441,9 +747,16 @@
           "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
-          "calcs": ["lastNotNull", "mean", "max"]
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ]
         },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
@@ -452,8 +765,16 @@
       "pluginVersion": "1.1.4",
       "title": "Energy Flow",
       "description": "Energy flows (Solar, Battery, Grid, Home) over the selected dashboard time range.",
-      "gridPos": { "x": 12, "y": 4, "w": 7, "h": 9 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 7,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -492,12 +813,20 @@
       "fieldConfig": {
         "defaults": {
           "unit": "kwatth",
-          "color": { "mode": "continuous-viridis" },
+          "color": {
+            "mode": "continuous-viridis"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "green", "value": 0 },
-              { "color": "red", "value": 80 }
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
             ]
           }
         },
@@ -519,8 +848,16 @@
       "type": "bargauge",
       "title": "Energy Balance",
       "description": "Cumulative energy totals over the active dashboard time window.",
-      "gridPos": { "x": 19, "y": 4, "w": 5, "h": 9 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 19,
+        "y": 4,
+        "w": 5,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -561,24 +898,79 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "AC Yield" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "semi-dark-yellow" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "AC Yield"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-yellow"
+                }
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Grid Import" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "semi-dark-red" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "Grid Import"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-red"
+                }
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Grid Export" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "Grid Export"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Battery Charged" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "light-blue" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "Battery Charged"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
           },
           {
-            "matcher": { "id": "byName", "options": "Battery Discharged" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
+            "matcher": {
+              "id": "byName",
+              "options": "Battery Discharged"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
           }
         ]
       },
@@ -588,25 +980,524 @@
         "minVizWidth": 8,
         "namePlacement": "auto",
         "orientation": "horizontal",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "showUnfilled": true,
         "valueMode": "color"
       }
     },
     {
-      "id": 20,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "id": 70,
+      "panels": [],
+      "title": "Last 30 Days",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "hue",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "kwatth"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PV Yield"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "semi-dark-yellow",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Battery Charge"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "light-blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Grid Import"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "House Consumption"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "dark-green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Battery Discharge"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "dark-blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Grid Export"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "dark-purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 12,
+        "x": 0,
+        "y": 14
+      },
+      "hideTimeOverride": true,
+      "id": 71,
+      "interval": "1d",
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "groupWidth": 0.8,
+        "legend": {
+          "calcs": [
+            "mean",
+            "sum"
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 100
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(fronius_mppt_energy_watthours_total{module=~\"1|2\"}[1d] offset -1d)) / 1000",
+          "instant": false,
+          "legendFormat": "PV Yield",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(increase(fronius_inverter_battery_energy_charged_watthours_total[1d] offset -1d)) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[1d] offset -1d))) / 1000",
+          "instant": false,
+          "legendFormat": "Battery Charge",
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(fronius_meter_energy_import_watthours_total[1d] offset -1d)) / 1000",
+          "instant": false,
+          "legendFormat": "Grid Import",
+          "range": true,
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)) + sum(increase(fronius_meter_energy_import_watthours_total[1d] offset -1d)), 0) / 1000",
+          "instant": false,
+          "legendFormat": "House Consumption",
+          "range": true,
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[1d] offset -1d)) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[1d] offset -1d))) / 1000",
+          "instant": false,
+          "legendFormat": "Battery Discharge",
+          "range": true,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)) / 1000",
+          "instant": false,
+          "legendFormat": "Grid Export",
+          "range": true,
+          "refId": "F"
+        }
+      ],
+      "timeFrom": "30d",
+      "title": "Monthly Balance",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "green",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.65,
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "max": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 14
+      },
+      "hideTimeOverride": true,
+      "id": 72,
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)), 0) / (clamp_min(sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)), 0) + sum(increase(fronius_meter_energy_import_watthours_total[1d] offset -1d)) > 0)",
+          "instant": false,
+          "legendFormat": "Autonomy",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "30d",
+      "title": "Autonomy",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "semi-dark-yellow",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.65,
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "max": 1,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "semi-dark-yellow",
+                "value": 0
+              }
+            ]
+          },
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 14
+      },
+      "hideTimeOverride": true,
+      "id": 73,
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) - sum(increase(fronius_meter_energy_export_watthours_total[1d] offset -1d)), 0) / (sum(increase(fronius_site_energy_watthours_total[1d] offset -1d)) > 0)",
+          "instant": false,
+          "legendFormat": "Self-Consumption",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "30d",
+      "title": "Self-Consumption",
+      "type": "timeseries"
+    },
+    {
+      "id": 58,
       "type": "row",
       "title": "Solar Arrays",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 13, "w": 24, "h": 1 },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 1
+      },
       "panels": []
     },
     {
       "id": 21,
       "type": "timeseries",
       "title": "PV String Power",
-      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 7 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -634,20 +1525,66 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "MPPT 1" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "semi-dark-yellow" } }]
-          },
-          {
-            "matcher": { "id": "byName", "options": "MPPT 2" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
-          },
-          {
-            "matcher": { "id": "byName", "options": "Total PV" },
+            "matcher": {
+              "id": "byName",
+              "options": "MPPT 1"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "text" } },
-              { "id": "custom.lineStyle", "value": { "dash": [6, 4], "fill": "dash" } },
-              { "id": "custom.fillOpacity", "value": 0 },
-              { "id": "custom.lineWidth", "value": 1 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "semi-dark-yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "MPPT 2"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Total PV"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    6,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
             ]
           }
         ]
@@ -657,17 +1594,32 @@
           "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
-          "calcs": ["lastNotNull", "mean", "max"]
+          "calcs": [
+            "lastNotNull",
+            "mean",
+            "max"
+          ]
         },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
       "id": 22,
       "type": "timeseries",
       "title": "PV String Voltage & Current",
-      "gridPos": { "x": 12, "y": 14, "w": 12, "h": 7 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -694,11 +1646,29 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byRegexp", "options": ".*Current$" },
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*Current$"
+            },
             "properties": [
-              { "id": "unit", "value": "amp" },
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "custom.lineStyle", "value": { "dash": [5, 4], "fill": "dash" } }
+              {
+                "id": "unit",
+                "value": "amp"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    5,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              }
             ]
           }
         ]
@@ -708,25 +1678,44 @@
           "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
-          "calcs": ["lastNotNull", "max"]
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
         },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
-      "id": 30,
+      "id": 59,
       "type": "row",
-      "title": "Battery — BYD HVS+",
+      "title": "Battery \u2014 BYD HVS+",
       "collapsed": false,
-      "gridPos": { "x": 0, "y": 21, "w": 24, "h": 1 },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      },
       "panels": []
     },
     {
       "id": 31,
       "type": "timeseries",
       "title": "Battery SoC, Min Reserve & Power",
-      "gridPos": { "x": 0, "y": 22, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -741,7 +1730,7 @@
         {
           "refId": "C",
           "expr": "fronius_site_power_battery_watts",
-          "legendFormat": "Battery Power (+Dis / −Chg)"
+          "legendFormat": "Battery Power (+Dis / \u2212Chg)"
         }
       ],
       "fieldConfig": {
@@ -760,28 +1749,90 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "SoC" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
-          },
-          {
-            "matcher": { "id": "byName", "options": "Min Reserve" },
+            "matcher": {
+              "id": "byName",
+              "options": "SoC"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
-              { "id": "custom.lineStyle", "value": { "dash": [4, 4], "fill": "dash" } },
-              { "id": "custom.fillOpacity", "value": 0 },
-              { "id": "custom.lineWidth", "value": 1 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "Battery Power (+Dis / −Chg)" },
+            "matcher": {
+              "id": "byName",
+              "options": "Min Reserve"
+            },
             "properties": [
-              { "id": "unit", "value": "watt" },
-              { "id": "min", "value": null },
-              { "id": "max", "value": null },
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "light-blue" } },
-              { "id": "custom.fillOpacity", "value": 6 },
-              { "id": "custom.lineWidth", "value": 1 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    4,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Battery Power (+Dis / \u2212Chg)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "watt"
+              },
+              {
+                "id": "min",
+                "value": null
+              },
+              {
+                "id": "max",
+                "value": null
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 6
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
             ]
           }
         ]
@@ -791,9 +1842,16 @@
           "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
-          "calcs": ["lastNotNull", "min", "max"]
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
@@ -801,8 +1859,16 @@
       "type": "timeseries",
       "title": "BYD Cell Temperatures & Dynamic BMS Power Limits",
       "description": "Cell temperatures (left) and dynamic BMS charge/discharge limits (right, showing thermal or SoC throttling).",
-      "gridPos": { "x": 12, "y": 22, "w": 12, "h": 8 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -843,43 +1909,138 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Cell Avg" },
-            "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }]
-          },
-          {
-            "matcher": { "id": "byName", "options": "Cell Min" },
+            "matcher": {
+              "id": "byName",
+              "options": "Cell Avg"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "light-blue" } },
-              { "id": "custom.lineStyle", "value": { "dash": [4, 4], "fill": "dash" } },
-              { "id": "custom.lineWidth", "value": 1 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "Cell Max" },
+            "matcher": {
+              "id": "byName",
+              "options": "Cell Min"
+            },
             "properties": [
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
-              { "id": "custom.lineStyle", "value": { "dash": [4, 4], "fill": "dash" } },
-              { "id": "custom.lineWidth", "value": 1 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    4,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "BMS Charge Limit" },
+            "matcher": {
+              "id": "byName",
+              "options": "Cell Max"
+            },
             "properties": [
-              { "id": "unit", "value": "watt" },
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } },
-              { "id": "custom.fillOpacity", "value": 0 },
-              { "id": "custom.lineWidth", "value": 1 }
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "dash": [
+                    4,
+                    4
+                  ],
+                  "fill": "dash"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
             ]
           },
           {
-            "matcher": { "id": "byName", "options": "BMS Discharge Limit" },
+            "matcher": {
+              "id": "byName",
+              "options": "BMS Charge Limit"
+            },
             "properties": [
-              { "id": "unit", "value": "watt" },
-              { "id": "custom.axisPlacement", "value": "right" },
-              { "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } },
-              { "id": "custom.fillOpacity", "value": 0 },
-              { "id": "custom.lineWidth", "value": 1 }
+              {
+                "id": "unit",
+                "value": "watt"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "BMS Discharge Limit"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "watt"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
             ]
           }
         ]
@@ -889,17 +2050,32 @@
           "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
-          "calcs": ["lastNotNull", "min", "max"]
+          "calcs": [
+            "lastNotNull",
+            "min",
+            "max"
+          ]
         },
-        "tooltip": { "mode": "multi", "sort": "desc" }
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
       }
     },
     {
       "id": 33,
       "type": "state-timeline",
       "title": "Battery Charge State Timeline",
-      "gridPos": { "x": 0, "y": 30, "w": 12, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -909,24 +2085,52 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "mappings": [
             {
               "type": "value",
               "options": {
-                "1": { "text": "Off", "color": "text" },
-                "2": { "text": "Empty", "color": "red" },
-                "3": { "text": "Discharging", "color": "green" },
-                "4": { "text": "Charging", "color": "light-blue" },
-                "5": { "text": "Full", "color": "semi-dark-green" },
-                "6": { "text": "Holding", "color": "purple" },
-                "7": { "text": "Testing", "color": "yellow" }
+                "1": {
+                  "text": "Off",
+                  "color": "text"
+                },
+                "2": {
+                  "text": "Empty",
+                  "color": "red"
+                },
+                "3": {
+                  "text": "Discharging",
+                  "color": "green"
+                },
+                "4": {
+                  "text": "Charging",
+                  "color": "light-blue"
+                },
+                "5": {
+                  "text": "Full",
+                  "color": "semi-dark-green"
+                },
+                "6": {
+                  "text": "Holding",
+                  "color": "purple"
+                },
+                "7": {
+                  "text": "Testing",
+                  "color": "yellow"
+                }
               }
             }
           ],
           "thresholds": {
             "mode": "absolute",
-            "steps": [{ "color": "text", "value": null }]
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
           }
         },
         "overrides": []
@@ -935,16 +2139,30 @@
         "mergeValues": true,
         "showValue": "auto",
         "alignValue": "center",
-        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
-        "tooltip": { "mode": "single" }
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
       }
     },
     {
       "id": 34,
       "type": "stat",
       "title": "State of Health",
-      "gridPos": { "x": 12, "y": 30, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -956,13 +2174,24 @@
         "defaults": {
           "unit": "percentunit",
           "decimals": 1,
-          "color": { "mode": "thresholds" },
+          "color": {
+            "mode": "thresholds"
+          },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              { "color": "red", "value": null },
-              { "color": "yellow", "value": 0.8 },
-              { "color": "green", "value": 0.9 }
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.8
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
             ]
           }
         },
@@ -972,7 +2201,13 @@
         "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
@@ -980,8 +2215,16 @@
       "id": 35,
       "type": "stat",
       "title": "Usable Capacity",
-      "gridPos": { "x": 15, "y": 30, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 15,
+        "y": 37,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -993,7 +2236,10 @@
         "defaults": {
           "unit": "kwatth",
           "decimals": 2,
-          "color": { "mode": "fixed", "fixedColor": "text" }
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
         },
         "overrides": []
       },
@@ -1001,7 +2247,13 @@
         "colorMode": "value",
         "graphMode": "none",
         "justifyMode": "center",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
@@ -1009,8 +2261,16 @@
       "id": 36,
       "type": "stat",
       "title": "Battery Voltage",
-      "gridPos": { "x": 18, "y": 30, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 18,
+        "y": 37,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -1022,7 +2282,10 @@
         "defaults": {
           "unit": "volt",
           "decimals": 1,
-          "color": { "mode": "fixed", "fixedColor": "light-blue" }
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          }
         },
         "overrides": []
       },
@@ -1030,7 +2293,13 @@
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
@@ -1038,8 +2307,16 @@
       "id": 37,
       "type": "stat",
       "title": "Battery Current",
-      "gridPos": { "x": 21, "y": 30, "w": 3, "h": 4 },
-      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": {
+        "x": 21,
+        "y": 37,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
       "targets": [
         {
           "refId": "A",
@@ -1051,7 +2328,10 @@
         "defaults": {
           "unit": "amp",
           "decimals": 2,
-          "color": { "mode": "fixed", "fixedColor": "green" }
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
         },
         "overrides": []
       },
@@ -1059,23 +2339,42 @@
         "colorMode": "value",
         "graphMode": "area",
         "justifyMode": "auto",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
         "textMode": "value"
       }
     },
     {
-      "id": 40,
+      "id": 60,
       "type": "row",
       "title": "Grid & 3-Phase Electrical",
       "collapsed": true,
-      "gridPos": { "x": 0, "y": 34, "w": 24, "h": 1 },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 24,
+        "h": 1
+      },
       "panels": [
         {
           "id": 41,
           "type": "timeseries",
           "title": "Smart Meter Active Power per Phase",
-          "gridPos": { "x": 0, "y": 35, "w": 12, "h": 7 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 0,
+            "y": 42,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1101,12 +2400,36 @@
             },
             "overrides": [
               {
-                "matcher": { "id": "byName", "options": "Total" },
+                "matcher": {
+                  "id": "byName",
+                  "options": "Total"
+                },
                 "properties": [
-                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "text" } },
-                  { "id": "custom.lineStyle", "value": { "dash": [6, 4], "fill": "dash" } },
-                  { "id": "custom.fillOpacity", "value": 0 },
-                  { "id": "custom.lineWidth", "value": 1 }
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "text"
+                    }
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        6,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 1
+                  }
                 ]
               }
             ]
@@ -1116,17 +2439,32 @@
               "displayMode": "table",
               "placement": "bottom",
               "showLegend": true,
-              "calcs": ["lastNotNull", "mean", "max"]
+              "calcs": [
+                "lastNotNull",
+                "mean",
+                "max"
+              ]
             },
-            "tooltip": { "mode": "multi", "sort": "desc" }
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           }
         },
         {
           "id": 42,
           "type": "timeseries",
           "title": "Grid Phase Voltages & Frequency",
-          "gridPos": { "x": 12, "y": 35, "w": 12, "h": 7 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 12,
+            "y": 42,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1152,13 +2490,40 @@
             },
             "overrides": [
               {
-                "matcher": { "id": "byName", "options": "Frequency" },
+                "matcher": {
+                  "id": "byName",
+                  "options": "Frequency"
+                },
                 "properties": [
-                  { "id": "unit", "value": "hertz" },
-                  { "id": "custom.axisPlacement", "value": "right" },
-                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } },
-                  { "id": "custom.lineStyle", "value": { "dash": [5, 4], "fill": "dash" } },
-                  { "id": "custom.lineWidth", "value": 1 }
+                  {
+                    "id": "unit",
+                    "value": "hertz"
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        5,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 1
+                  }
                 ]
               }
             ]
@@ -1168,17 +2533,32 @@
               "displayMode": "table",
               "placement": "bottom",
               "showLegend": true,
-              "calcs": ["lastNotNull", "min", "max"]
+              "calcs": [
+                "lastNotNull",
+                "min",
+                "max"
+              ]
             },
-            "tooltip": { "mode": "multi", "sort": "desc" }
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           }
         },
         {
           "id": 43,
           "type": "timeseries",
           "title": "Smart Meter Currents & Power Factor",
-          "gridPos": { "x": 0, "y": 42, "w": 12, "h": 7 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 0,
+            "y": 49,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1204,15 +2584,48 @@
             },
             "overrides": [
               {
-                "matcher": { "id": "byName", "options": "Power Factor" },
+                "matcher": {
+                  "id": "byName",
+                  "options": "Power Factor"
+                },
                 "properties": [
-                  { "id": "unit", "value": "none" },
-                  { "id": "min", "value": -1 },
-                  { "id": "max", "value": 1 },
-                  { "id": "custom.axisPlacement", "value": "right" },
-                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } },
-                  { "id": "custom.lineStyle", "value": { "dash": [5, 4], "fill": "dash" } },
-                  { "id": "custom.lineWidth", "value": 1 }
+                  {
+                    "id": "unit",
+                    "value": "none"
+                  },
+                  {
+                    "id": "min",
+                    "value": -1
+                  },
+                  {
+                    "id": "max",
+                    "value": 1
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "yellow"
+                    }
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        5,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 1
+                  }
                 ]
               }
             ]
@@ -1222,17 +2635,32 @@
               "displayMode": "table",
               "placement": "bottom",
               "showLegend": true,
-              "calcs": ["lastNotNull", "mean", "max"]
+              "calcs": [
+                "lastNotNull",
+                "mean",
+                "max"
+              ]
             },
-            "tooltip": { "mode": "multi", "sort": "desc" }
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           }
         },
         {
           "id": 44,
           "type": "timeseries",
           "title": "Inverter AC Active / Reactive Power & Phase Currents",
-          "gridPos": { "x": 12, "y": 42, "w": 12, "h": 7 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 12,
+            "y": 49,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1263,20 +2691,53 @@
             },
             "overrides": [
               {
-                "matcher": { "id": "byName", "options": "AC Reactive Power" },
+                "matcher": {
+                  "id": "byName",
+                  "options": "AC Reactive Power"
+                },
                 "properties": [
-                  { "id": "unit", "value": "voltampreact" },
-                  { "id": "custom.lineStyle", "value": { "dash": [4, 4], "fill": "dash" } },
-                  { "id": "custom.lineWidth", "value": 1 }
+                  {
+                    "id": "unit",
+                    "value": "voltampreact"
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        4,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 1
+                  }
                 ]
               },
               {
-                "matcher": { "id": "byRegexp", "options": "^Inverter L[123]$" },
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^Inverter L[123]$"
+                },
                 "properties": [
-                  { "id": "unit", "value": "amp" },
-                  { "id": "custom.axisPlacement", "value": "right" },
-                  { "id": "custom.fillOpacity", "value": 0 },
-                  { "id": "custom.lineWidth", "value": 1 }
+                  {
+                    "id": "unit",
+                    "value": "amp"
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 1
+                  }
                 ]
               }
             ]
@@ -1286,26 +2747,45 @@
               "displayMode": "table",
               "placement": "bottom",
               "showLegend": true,
-              "calcs": ["lastNotNull", "max"]
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
             },
-            "tooltip": { "mode": "multi", "sort": "desc" }
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           }
         }
       ]
     },
     {
-      "id": 50,
+      "id": 61,
       "type": "row",
       "title": "Inverter Thermal, Health & Exporter Diagnostics",
       "collapsed": true,
-      "gridPos": { "x": 0, "y": 35, "w": 24, "h": 1 },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
       "panels": [
         {
           "id": 51,
           "type": "timeseries",
           "title": "Inverter Temperatures & Cooling Fans",
-          "gridPos": { "x": 0, "y": 36, "w": 12, "h": 7 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 0,
+            "y": 43,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1331,14 +2811,41 @@
             },
             "overrides": [
               {
-                "matcher": { "id": "byRegexp", "options": "^Fan " },
+                "matcher": {
+                  "id": "byRegexp",
+                  "options": "^Fan "
+                },
                 "properties": [
-                  { "id": "unit", "value": "percentunit" },
-                  { "id": "min", "value": 0 },
-                  { "id": "max", "value": 1 },
-                  { "id": "custom.axisPlacement", "value": "right" },
-                  { "id": "custom.lineStyle", "value": { "dash": [5, 4], "fill": "dash" } },
-                  { "id": "custom.lineWidth", "value": 1 }
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "max",
+                    "value": 1
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "dash": [
+                        5,
+                        4
+                      ],
+                      "fill": "dash"
+                    }
+                  },
+                  {
+                    "id": "custom.lineWidth",
+                    "value": 1
+                  }
                 ]
               }
             ]
@@ -1348,17 +2855,31 @@
               "displayMode": "table",
               "placement": "bottom",
               "showLegend": true,
-              "calcs": ["lastNotNull", "max"]
+              "calcs": [
+                "lastNotNull",
+                "max"
+              ]
             },
-            "tooltip": { "mode": "multi", "sort": "desc" }
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           }
         },
         {
           "id": 52,
           "type": "state-timeline",
           "title": "Inverter Operating State Timeline",
-          "gridPos": { "x": 12, "y": 36, "w": 12, "h": 7 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 12,
+            "y": 43,
+            "w": 12,
+            "h": 7
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1368,25 +2889,56 @@
           ],
           "fieldConfig": {
             "defaults": {
-              "color": { "mode": "thresholds" },
+              "color": {
+                "mode": "thresholds"
+              },
               "mappings": [
                 {
                   "type": "value",
                   "options": {
-                    "1": { "text": "Off", "color": "text" },
-                    "2": { "text": "Sleeping", "color": "light-blue" },
-                    "3": { "text": "Starting", "color": "yellow" },
-                    "4": { "text": "MPPT", "color": "green" },
-                    "5": { "text": "Throttled", "color": "orange" },
-                    "6": { "text": "Shutting Down", "color": "yellow" },
-                    "7": { "text": "Fault", "color": "red" },
-                    "8": { "text": "Standby", "color": "purple" }
+                    "1": {
+                      "text": "Off",
+                      "color": "text"
+                    },
+                    "2": {
+                      "text": "Sleeping",
+                      "color": "light-blue"
+                    },
+                    "3": {
+                      "text": "Starting",
+                      "color": "yellow"
+                    },
+                    "4": {
+                      "text": "MPPT",
+                      "color": "green"
+                    },
+                    "5": {
+                      "text": "Throttled",
+                      "color": "orange"
+                    },
+                    "6": {
+                      "text": "Shutting Down",
+                      "color": "yellow"
+                    },
+                    "7": {
+                      "text": "Fault",
+                      "color": "red"
+                    },
+                    "8": {
+                      "text": "Standby",
+                      "color": "purple"
+                    }
                   }
                 }
               ],
               "thresholds": {
                 "mode": "absolute",
-                "steps": [{ "color": "text", "value": null }]
+                "steps": [
+                  {
+                    "color": "text",
+                    "value": null
+                  }
+                ]
               }
             },
             "overrides": []
@@ -1395,17 +2947,31 @@
             "mergeValues": true,
             "showValue": "auto",
             "alignValue": "center",
-            "legend": { "displayMode": "list", "placement": "bottom", "showLegend": false },
-            "tooltip": { "mode": "single" }
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "tooltip": {
+              "mode": "single"
+            }
           }
         },
         {
           "id": 53,
           "type": "stat",
           "title": "PV Insulation Resistance",
-          "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of MΩ.",
-          "gridPos": { "x": 0, "y": 43, "w": 6, "h": 5 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of M\u03a9.",
+          "gridPos": {
+            "x": 0,
+            "y": 50,
+            "w": 6,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1416,13 +2982,24 @@
           "fieldConfig": {
             "defaults": {
               "unit": "ohm",
-              "color": { "mode": "thresholds" },
+              "color": {
+                "mode": "thresholds"
+              },
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
-                  { "color": "red", "value": null },
-                  { "color": "orange", "value": 1000000 },
-                  { "color": "green", "value": 10000000 }
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1000000
+                  },
+                  {
+                    "color": "green",
+                    "value": 10000000
+                  }
                 ]
               }
             },
@@ -1432,7 +3009,13 @@
             "colorMode": "value",
             "graphMode": "area",
             "justifyMode": "auto",
-            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
             "textMode": "value"
           }
         },
@@ -1440,8 +3023,16 @@
           "id": 54,
           "type": "stat",
           "title": "Inverter Uptime",
-          "gridPos": { "x": 6, "y": 43, "w": 3, "h": 5 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 6,
+            "y": 50,
+            "w": 3,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1452,7 +3043,10 @@
           "fieldConfig": {
             "defaults": {
               "unit": "dtdurations",
-              "color": { "mode": "fixed", "fixedColor": "text" }
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              }
             },
             "overrides": []
           },
@@ -1460,7 +3054,13 @@
             "colorMode": "value",
             "graphMode": "none",
             "justifyMode": "center",
-            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
             "textMode": "value"
           }
         },
@@ -1469,8 +3069,16 @@
           "type": "stat",
           "title": "Inverter Code",
           "description": "DeviceStatus.ErrorCode (0 = OK, 1175 = too little DC power / night sleep).",
-          "gridPos": { "x": 9, "y": 43, "w": 3, "h": 5 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 9,
+            "y": 50,
+            "w": 3,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1480,21 +3088,35 @@
           ],
           "fieldConfig": {
             "defaults": {
-              "color": { "mode": "thresholds" },
+              "color": {
+                "mode": "thresholds"
+              },
               "mappings": [
                 {
                   "type": "value",
                   "options": {
-                    "0": { "text": "OK (0)", "color": "green" },
-                    "1175": { "text": "Sleep (1175)", "color": "light-blue" }
+                    "0": {
+                      "text": "OK (0)",
+                      "color": "green"
+                    },
+                    "1175": {
+                      "text": "Sleep (1175)",
+                      "color": "light-blue"
+                    }
                   }
                 }
               ],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
-                  { "color": "green", "value": null },
-                  { "color": "orange", "value": 1 }
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "orange",
+                    "value": 1
+                  }
                 ]
               }
             },
@@ -1504,7 +3126,13 @@
             "colorMode": "background",
             "graphMode": "none",
             "justifyMode": "center",
-            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
             "textMode": "value"
           }
         },
@@ -1512,8 +3140,16 @@
           "id": 56,
           "type": "stat",
           "title": "Exporter Sources",
-          "gridPos": { "x": 12, "y": 43, "w": 4, "h": 5 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 12,
+            "y": 50,
+            "w": 4,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1523,21 +3159,35 @@
           ],
           "fieldConfig": {
             "defaults": {
-              "color": { "mode": "thresholds" },
+              "color": {
+                "mode": "thresholds"
+              },
               "mappings": [
                 {
                   "type": "value",
                   "options": {
-                    "0": { "text": "DOWN", "color": "red" },
-                    "1": { "text": "UP", "color": "green" }
+                    "0": {
+                      "text": "DOWN",
+                      "color": "red"
+                    },
+                    "1": {
+                      "text": "UP",
+                      "color": "green"
+                    }
                   }
                 }
               ],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
-                  { "color": "red", "value": null },
-                  { "color": "green", "value": 1 }
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
                 ]
               }
             },
@@ -1548,7 +3198,13 @@
             "graphMode": "none",
             "justifyMode": "center",
             "orientation": "vertical",
-            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
             "textMode": "value_and_name"
           }
         },
@@ -1556,8 +3212,16 @@
           "id": 57,
           "type": "timeseries",
           "title": "Exporter Scrape Duration",
-          "gridPos": { "x": 16, "y": 43, "w": 8, "h": 5 },
-          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "gridPos": {
+            "x": 16,
+            "y": 50,
+            "w": 8,
+            "h": 5
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "targets": [
             {
               "refId": "A",
@@ -1584,9 +3248,15 @@
               "displayMode": "list",
               "placement": "bottom",
               "showLegend": true,
-              "calcs": ["lastNotNull", "mean"]
+              "calcs": [
+                "lastNotNull",
+                "mean"
+              ]
             },
-            "tooltip": { "mode": "multi", "sort": "desc" }
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           }
         }
       ]
