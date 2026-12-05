@@ -47,6 +47,7 @@ type InternalCacheData struct {
 	AmbientTempC            *float64
 	ModuleTempsC            map[string]float64 // sensor index (e.g. "01", "03", "04") -> °C
 	FanSpeedRatios          map[string]float64 // fan index (e.g. "01", "02") -> 0..1
+	PowerActivePhaseW       map[string]float64 // phase ("L1", "L2", "L3") -> W
 	UptimeSeconds           *float64
 	BackupUptimeSeconds     *float64
 	DCLinkVoltageV          *float64
@@ -56,10 +57,19 @@ type InternalCacheData struct {
 	SurplusPowerAvailable   *float64 // POWERMANAGER_VALUE_SURPLUS_POWER_AVAILABLE_U8
 }
 
+// InternalMeterData holds Smart Meter active power channels from /components/readable,
+// sampled in the same response as inverter AC bridge channels for time-aligned per-phase load.
+type InternalMeterData struct {
+	ComponentID       string
+	MeterLocation     string             // attributes["meter-location"], e.g. "0" (feed-in), "1" (consumption)
+	PowerActivePhaseW map[string]float64 // phase ("L1", "L2", "L3") -> W
+}
+
 // InternalSnapshot aggregates optional opt-in GEN24 internal endpoint results.
 type InternalSnapshot struct {
 	BMS    []InternalBMSData
 	Cache  []InternalCacheData
+	Meters []InternalMeterData
 	Errors map[string]error
 }
 
@@ -68,7 +78,7 @@ func (s *InternalSnapshot) AnySuccess() bool {
 	if s == nil {
 		return false
 	}
-	return len(s.BMS) > 0 || len(s.Cache) > 0
+	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0
 }
 
 type internalComponentEntry struct {
@@ -102,6 +112,10 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 			if inv := parseInternalCache(id, entry); inv != nil {
 				snap.Cache = append(snap.Cache, *inv)
 			}
+		case componentSmartMeter:
+			if m := parseInternalMeter(id, entry); m != nil {
+				snap.Meters = append(snap.Meters, *m)
+			}
 		}
 	}
 
@@ -114,6 +128,7 @@ const (
 	componentUnknown internalComponentKind = iota
 	componentBMS
 	componentInverter
+	componentSmartMeter
 )
 
 func classifyInternalComponent(ch map[string]float64) internalComponentKind {
@@ -135,6 +150,12 @@ func classifyInternalComponent(ch map[string]float64) internalComponentKind {
 			strings.HasPrefix(k, "BAT_TEMPERATURE_CELL_") ||
 			strings.HasPrefix(k, "BAT_ENERGYACTIVE_LIFETIME_") {
 			return componentBMS
+		}
+	}
+	// Smart Meter entries expose SMARTMETER_* channels.
+	for k := range ch {
+		if strings.HasPrefix(k, "SMARTMETER_") {
+			return componentSmartMeter
 		}
 	}
 	return componentUnknown
@@ -248,11 +269,26 @@ func parseInternalCache(id string, entry internalComponentEntry) *InternalCacheD
 		return nil
 	}
 	out := &InternalCacheData{
-		ComponentID:    id,
-		ModuleTempsC:   make(map[string]float64),
-		FanSpeedRatios: make(map[string]float64),
+		ComponentID:       id,
+		ModuleTempsC:      make(map[string]float64),
+		FanSpeedRatios:    make(map[string]float64),
+		PowerActivePhaseW: make(map[string]float64),
 	}
 	hasMetric := false
+
+	for _, p := range []struct {
+		phase string
+		ch    string
+	}{
+		{"L1", "ACBRIDGE_POWERACTIVE_MEAN_01_F32"},
+		{"L2", "ACBRIDGE_POWERACTIVE_MEAN_02_F32"},
+		{"L3", "ACBRIDGE_POWERACTIVE_MEAN_03_F32"},
+	} {
+		if v, ok := ch[p.ch]; ok {
+			out.PowerActivePhaseW[p.phase] = v
+			hasMetric = true
+		}
+	}
 
 	// Firmware 1.42+ uses AMBIENTMEAN_01; older builds used AMBIENTEMEAN.
 	if v, ok := firstChannel(ch, "DEVICE_TEMPERATURE_AMBIENTMEAN_01_F32", "DEVICE_TEMPERATURE_AMBIENTEMEAN_F32"); ok {
@@ -308,6 +344,35 @@ func parseInternalCache(id string, entry internalComponentEntry) *InternalCacheD
 	}
 
 	if !hasMetric {
+		return nil
+	}
+	return out
+}
+
+func parseInternalMeter(id string, entry internalComponentEntry) *InternalMeterData {
+	ch := entry.Channels
+	if len(ch) == 0 {
+		return nil
+	}
+	out := &InternalMeterData{
+		ComponentID:       id,
+		MeterLocation:     strings.TrimSpace(entry.Attributes["meter-location"]),
+		PowerActivePhaseW: make(map[string]float64),
+	}
+	for _, p := range []struct {
+		phase string
+		inst  string
+		mean  string
+	}{
+		{"L1", "SMARTMETER_POWERACTIVE_01_F64", "SMARTMETER_POWERACTIVE_MEAN_01_F64"},
+		{"L2", "SMARTMETER_POWERACTIVE_02_F64", "SMARTMETER_POWERACTIVE_MEAN_02_F64"},
+		{"L3", "SMARTMETER_POWERACTIVE_03_F64", "SMARTMETER_POWERACTIVE_MEAN_03_F64"},
+	} {
+		if v, ok := firstChannel(ch, p.inst, p.mean); ok {
+			out.PowerActivePhaseW[p.phase] = v
+		}
+	}
+	if len(out.PowerActivePhaseW) == 0 {
 		return nil
 	}
 	return out

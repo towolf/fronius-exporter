@@ -68,6 +68,7 @@ type Collector struct {
 	sitePowerGrid        *prometheus.Desc
 	sitePowerBattery     *prometheus.Desc
 	sitePowerLoad        *prometheus.Desc
+	sitePowerLoadPhase   *prometheus.Desc
 	siteAutonomyRatio    *prometheus.Desc
 	siteSelfConsumpRatio *prometheus.Desc
 	siteBackupMode       *prometheus.Desc
@@ -233,6 +234,7 @@ func New(opts Options) *Collector {
 	c.sitePowerGrid = reg("site_power_grid_watts", "[solar_api] Site grid power in Watts (positive = importing from grid, negative = exporting to grid).")
 	c.sitePowerBattery = reg("site_power_battery_watts", "[solar_api] Site battery power in Watts (positive = discharging, negative = charging).")
 	c.sitePowerLoad = reg("site_power_load_watts", "[solar_api] Calculated site household load power in Watts (Fronius sign convention: negative = consuming).")
+	c.sitePowerLoadPhase = reg("site_power_load_phase_watts", "[internal_api; fallback: modbus/solar_api] Calculated site household active load power per phase in Watts (positive = consuming).", "phase")
 	c.siteAutonomyRatio = reg("site_autonomy_ratio", "[solar_api] Relative site energy autonomy ratio (0 to 1).")
 	c.siteSelfConsumpRatio = reg("site_self_consumption_ratio", "[solar_api] Relative site PV self-consumption ratio (0 to 1).")
 	c.siteBackupMode = reg("site_backup_mode", "[solar_api] Whether the inverter is currently operating in off-grid backup mode (1=active, 0=inactive).")
@@ -469,6 +471,8 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 		}
 		c.emitInternalAPI(ch, internalSnap, state)
 	}
+
+	c.emitSiteLoadPerPhase(ch, modbusSnap, solarSnap, internalSnap)
 
 	ch <- prometheus.MustNewConstMetric(c.scrapeDuration, prometheus.GaugeValue, time.Since(totalStart).Seconds(), "total")
 	c.emitErrorCounters(ch)
@@ -886,6 +890,147 @@ func (c *Collector) emitInternalAPI(ch chan<- prometheus.Metric, snap *solarapi.
 			state.invIsoEmitted[invID] = true
 		}
 	}
+}
+
+// emitSiteLoadPerPhase computes and emits fronius_site_power_load_phase_watts{phase="L1|L2|L3"}
+// (positive = household consuming active power on that phase).
+//
+// Preference order:
+//  1. Time-aligned GEN24 internal API (/components/readable): exact per-phase inverter AC active
+//     power (ACBRIDGE_POWERACTIVE_MEAN_01..03) + Smart Meter per-phase active power
+//     (SMARTMETER_POWERACTIVE_MEAN_01..03) from the same snapshot.
+//  2. Fallback: Modbus (or Solar API) Smart Meter per-phase active power + exact internal API
+//     inverter phase power (if present) or symmetric 1/3 split of inverter AC active power.
+//
+// If the Smart Meter is installed in the consumption path (meter_location == 1), the meter
+// directly measures household load per phase.
+func (c *Collector) emitSiteLoadPerPhase(ch chan<- prometheus.Metric, modbusSnap *modbusclient.Snapshot, solarSnap *solarapi.Snapshot, internalSnap *solarapi.InternalSnapshot) {
+	phases := []string{"L1", "L2", "L3"}
+
+	// Determine whether the primary Smart Meter is at the consumption path (location 1) vs feed-in point (0).
+	consumptionPath := false
+	if internalSnap != nil && len(internalSnap.Meters) > 0 && internalSnap.Meters[0].MeterLocation == "1" {
+		consumptionPath = true
+	} else if solarSnap != nil {
+		if m, ok := solarSnap.Meters["0"]; ok && m.MeterLocationCurrent != nil && *m.MeterLocationCurrent == 1 {
+			consumptionPath = true
+		}
+	}
+
+	// 1. Prefer time-aligned internal API inverter + smart meter per-phase active power.
+	if internalSnap != nil && len(internalSnap.Meters) > 0 {
+		mPhase := internalSnap.Meters[0].PowerActivePhaseW
+		if consumptionPath && len(mPhase) > 0 {
+			for _, p := range phases {
+				if mv, ok := mPhase[p]; ok {
+					emitGauge(ch, c.sitePowerLoadPhase, &mv, p)
+				}
+			}
+			return
+		}
+		if len(internalSnap.Cache) > 0 {
+			invPhase := internalSnap.Cache[0].PowerActivePhaseW
+			if hasAllPhases(mPhase, phases) && hasAllPhases(invPhase, phases) {
+				for _, p := range phases {
+					load := invPhase[p] + mPhase[p]
+					emitGauge(ch, c.sitePowerLoadPhase, &load, p)
+				}
+				return
+			}
+		}
+	}
+
+	// 2. Fallback: collect Smart Meter per-phase active power (Modbus > Solar API > Internal API).
+	meterPhase := make(map[string]float64, 3)
+	if modbusSnap != nil {
+		for i := range modbusSnap.Meters {
+			md := &modbusSnap.Meters[i]
+			if normalizeMeterUnitID(md.UnitID) == "0" && md.Meter != nil {
+				if md.Meter.PowerActiveL1 != nil {
+					meterPhase["L1"] = *md.Meter.PowerActiveL1
+				}
+				if md.Meter.PowerActiveL2 != nil {
+					meterPhase["L2"] = *md.Meter.PowerActiveL2
+				}
+				if md.Meter.PowerActiveL3 != nil {
+					meterPhase["L3"] = *md.Meter.PowerActiveL3
+				}
+				break
+			}
+		}
+	}
+	if len(meterPhase) == 0 && solarSnap != nil {
+		if m, ok := solarSnap.Meters["0"]; ok {
+			if m.PowerRealPPhase1 != nil {
+				meterPhase["L1"] = *m.PowerRealPPhase1
+			}
+			if m.PowerRealPPhase2 != nil {
+				meterPhase["L2"] = *m.PowerRealPPhase2
+			}
+			if m.PowerRealPPhase3 != nil {
+				meterPhase["L3"] = *m.PowerRealPPhase3
+			}
+		}
+	}
+	if len(meterPhase) == 0 && internalSnap != nil && len(internalSnap.Meters) > 0 {
+		for p, v := range internalSnap.Meters[0].PowerActivePhaseW {
+			meterPhase[p] = v
+		}
+	}
+	if len(meterPhase) == 0 {
+		return
+	}
+
+	if consumptionPath {
+		for _, p := range phases {
+			if mv, ok := meterPhase[p]; ok {
+				emitGauge(ch, c.sitePowerLoadPhase, &mv, p)
+			}
+		}
+		return
+	}
+
+	// Collect inverter per-phase active power (Internal API exact > Modbus total/3 > Solar API total/3).
+	invPhase := make(map[string]float64, 3)
+	if internalSnap != nil && len(internalSnap.Cache) > 0 && hasAllPhases(internalSnap.Cache[0].PowerActivePhaseW, phases) {
+		for _, p := range phases {
+			invPhase[p] = internalSnap.Cache[0].PowerActivePhaseW[p]
+		}
+	} else {
+		var invTotal *float64
+		if modbusSnap != nil && modbusSnap.Inverter != nil && modbusSnap.Inverter.Inverter != nil {
+			invTotal = modbusSnap.Inverter.Inverter.PowerActive
+		}
+		if invTotal == nil && solarSnap != nil {
+			if common, ok := solarSnap.InverterCommon[c.invLabelID]; ok {
+				invTotal = common.PAC.Value
+			}
+		}
+		if invTotal != nil && !math.IsNaN(*invTotal) && !math.IsInf(*invTotal, 0) {
+			perPhase := *invTotal / 3.0
+			for _, p := range phases {
+				invPhase[p] = perPhase
+			}
+		}
+	}
+
+	for _, p := range phases {
+		mv, mok := meterPhase[p]
+		iv, iok := invPhase[p]
+		if mok && iok {
+			load := iv + mv
+			emitGauge(ch, c.sitePowerLoadPhase, &load, p)
+		}
+	}
+}
+
+func hasAllPhases(m map[string]float64, phases []string) bool {
+	for _, p := range phases {
+		if _, ok := m[p]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *Collector) incError(source, component string) {

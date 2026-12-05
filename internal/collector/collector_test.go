@@ -433,3 +433,71 @@ func TestSolarAPIOnlyFallbackAndPartialFailure(t *testing.T) {
 		t.Errorf("scrape errors counter = %v (ok=%v), want 1", v, ok)
 	}
 }
+
+func TestSitePowerLoadPerPhase(t *testing.T) {
+	// Case 1: Time-aligned internal API inverter + smart meter per-phase active power.
+	col := New(Options{
+		Modbus: &fakeModbus{snap: sampleModbusSnapshot()},
+		SolarAPI: &fakeSolar{
+			snap: sampleSolarSnapshot(),
+			internal: &solarapi.InternalSnapshot{
+				Cache: []solarapi.InternalCacheData{
+					{
+						ComponentID: "Fronius_Inverter_test",
+						PowerActivePhaseW: map[string]float64{
+							"L1": 125.0,
+							"L2": 126.0,
+							"L3": 127.0,
+						},
+					},
+				},
+				Meters: []solarapi.InternalMeterData{
+					{
+						ComponentID:   "Fronius_SmartMeter_test",
+						MeterLocation: "0",
+						PowerActivePhaseW: map[string]float64{
+							"L1": -120.0,
+							"L2": -121.0,
+							"L3": 250.0,
+						},
+					},
+				},
+			},
+		},
+		EnableSolarAPI: true,
+		EnableInternal: true,
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather failed: %v", err)
+	}
+	wantExact := map[string]float64{"L1": 5.0, "L2": 5.0, "L3": 377.0}
+	for phase, want := range wantExact {
+		if v, ok := findMetricValue(t, families, "fronius_site_power_load_phase_watts", map[string]string{"phase": phase}); !ok || v != want {
+			t.Errorf("internal exact load %s = %v (ok=%v), want %v", phase, v, ok, want)
+		}
+	}
+
+	// Case 2: Fallback without internal API (Modbus meter + Modbus inverter/3).
+	// sampleModbusSnapshot has PowerActive=4285.5 (1428.5/phase) and Meter L1=-410, L2=-420.5, L3=-420.
+	col2 := New(Options{
+		Modbus:         &fakeModbus{snap: sampleModbusSnapshot()},
+		SolarAPI:       &fakeSolar{snap: sampleSolarSnapshot()},
+		EnableSolarAPI: true,
+		EnableInternal: false,
+	})
+	reg2 := prometheus.NewRegistry()
+	reg2.MustRegister(col2)
+	f2, err := reg2.Gather()
+	if err != nil {
+		t.Fatalf("Gather fallback failed: %v", err)
+	}
+	wantFallback := map[string]float64{"L1": 1018.5, "L2": 1008.0, "L3": 1008.5}
+	for phase, want := range wantFallback {
+		if v, ok := findMetricValue(t, f2, "fronius_site_power_load_phase_watts", map[string]string{"phase": phase}); !ok || v != want {
+			t.Errorf("fallback load %s = %v (ok=%v), want %v", phase, v, ok, want)
+		}
+	}
+}

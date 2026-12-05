@@ -196,6 +196,9 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 				},
 				"Fronius_Inverter_fedcba987654": {
 					"channels": {
+						"ACBRIDGE_POWERACTIVE_MEAN_01_F32": 125.0,
+						"ACBRIDGE_POWERACTIVE_MEAN_02_F32": 126.0,
+						"ACBRIDGE_POWERACTIVE_MEAN_03_F32": 127.0,
 						"ACBRIDGE_POWERACTIVE_SUM_MEAN_F32": -501.0,
 						"DEVICE_TEMPERATURE_AMBIENTMEAN_01_F32": 45.5,
 						"MODULE_TEMPERATURE_MEAN_01_F32": 41.0,
@@ -213,7 +216,11 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 					}
 				},
 				"Fronius_SmartMeter_112233445566": {
+					"attributes": {"meter-location": "0"},
 					"channels": {
+						"SMARTMETER_POWERACTIVE_MEAN_01_F64": -120.0,
+						"SMARTMETER_POWERACTIVE_MEAN_02_F64": -121.0,
+						"SMARTMETER_POWERACTIVE_MEAN_03_F64": 250.0,
 						"SMARTMETER_POWERACTIVE_MEAN_SUM_F64": 904.5
 					}
 				}
@@ -255,6 +262,15 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 	}
 	if inv.BatteryDischargedWh == nil || math.Abs(*inv.BatteryDischargedWh-1800.0) > 1e-3 {
 		t.Errorf("BatteryDischargedWh = %v, want 1800", inv.BatteryDischargedWh)
+	}
+	if inv.PowerActivePhaseW["L1"] != 125.0 || inv.PowerActivePhaseW["L2"] != 126.0 || inv.PowerActivePhaseW["L3"] != 127.0 {
+		t.Errorf("unexpected inverter per-phase active power: %v", inv.PowerActivePhaseW)
+	}
+	if len(snap.Meters) != 1 {
+		t.Fatalf("expected 1 smart meter entry, got %d", len(snap.Meters))
+	}
+	if snap.Meters[0].MeterLocation != "0" || snap.Meters[0].PowerActivePhaseW["L3"] != 250.0 {
+		t.Errorf("unexpected internal smart meter data: %+v", snap.Meters[0])
 	}
 
 	// Verify HTTP 401 maps to ErrInternalAPIUnauthorized cleanly.
