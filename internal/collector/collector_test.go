@@ -257,6 +257,34 @@ func sampleInternalSnapshot() *solarapi.InternalSnapshot {
 			SupportSoCRatio:        ptrF(0.70),
 			SupportSoCMode:         "auto",
 		},
+		Devices: []solarapi.InternalDeviceStatus{
+			{Type: "inverter", Status: 1, StatusMessage: "STATE_RUNNING"},
+			{ID: "Fronius_SmartMeter_a2842b39d20a", Type: "powermeter", Status: 1, StatusMessage: "STATE_RUNNING"},
+			{ID: "BYD_Storage_b55e3f62a110", Type: "battery", Status: 1, StatusMessage: "STATE_3"},
+		},
+		FirmwareVersions: map[string]string{
+			"GEN24":    "1.42.9-1",
+			"KronosV3": "3.10.8-37567",
+		},
+		NetworkIfs: []solarapi.InternalNetworkInterface{
+			{Name: "eth0", Mode: "lan", Connected: false},
+			{Name: "wlan0", Mode: "station", Connected: true},
+		},
+		UpdateRunning: ptrB(false),
+		PowerUnitConfig: &solarapi.InternalPowerUnitConfig{
+			MPPTs: []solarapi.InternalMPPTConfig{
+				{Module: "1", ConnectedPeakPowerW: ptrF(5915), DynamicPeakMode: ptrF(1)},
+				{Module: "2", ConnectedPeakPowerW: ptrF(5005), DynamicPeakMode: ptrF(1)},
+			},
+			BackupModeType:             ptrF(1),
+			InsulationWarningThreshold: ptrF(100000),
+			InsulationWarningEnabled:   ptrB(false),
+		},
+		CommandStatus: &solarapi.InternalCommandStatus{
+			CloudMQTTConnected:   ptrB(true),
+			NightPreservationSoC: ptrF(0.09),
+			InverterStandby:      ptrB(false),
+		},
 	}
 }
 
@@ -649,5 +677,43 @@ func TestInternalBatteryConfigMetricsAndFallback(t *testing.T) {
 	}
 	if v, ok := findMetricValue(t, f2, "fronius_storage_min_reserve_ratio", s0); !ok || v != 0.25 {
 		t.Errorf("no-modbus storage_min_reserve_ratio fallback = %v (ok=%v), want 0.25", v, ok)
+	}
+
+	// 3. Verify extended powerunit, status, and command metrics.
+	if v, ok := findMetricValue(t, families, "fronius_mppt_connected_peak_power_watts", map[string]string{"inverter": "1", "module": "1"}); !ok || v != 5915 {
+		t.Errorf("mppt 1 connected peak = %v (ok=%v), want 5915", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_mppt_connected_peak_power_watts", map[string]string{"inverter": "1", "module": "2"}); !ok || v != 5005 {
+		t.Errorf("mppt 2 connected peak = %v (ok=%v), want 5005", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_mppt_dynamic_peak_mode", map[string]string{"inverter": "1", "module": "1"}); !ok || v != 1 {
+		t.Errorf("mppt 1 dynamic peak mode = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_backup_mode_type", map[string]string{"inverter": "1"}); !ok || v != 1 {
+		t.Errorf("backup mode type = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_insulation_warning_threshold_ohms", map[string]string{"inverter": "1"}); !ok || v != 100000 {
+		t.Errorf("iso warning threshold = %v (ok=%v), want 100000", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_device_status", map[string]string{"type": "inverter", "id": "1"}); !ok || v != 1 {
+		t.Errorf("device status inverter = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_firmware_info", map[string]string{"component": "GEN24", "version": "1.42.9-1"}); !ok || v != 1 {
+		t.Errorf("firmware info GEN24 = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_network_interface_connected", map[string]string{"interface": "wlan0", "mode": "station"}); !ok || v != 1 {
+		t.Errorf("wlan0 connected = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_firmware_update_running", nil); !ok || v != 0 {
+		t.Errorf("update running = %v (ok=%v), want 0", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_cloud_mqtt_connected", nil); !ok || v != 1 {
+		t.Errorf("cloud mqtt connected = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_night_preservation_soc_ratio", s0); !ok || v != 0.09 {
+		t.Errorf("night preservation soc = %v (ok=%v), want 0.09", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_standby", map[string]string{"inverter": "1"}); !ok || v != 0 {
+		t.Errorf("inverter standby = %v (ok=%v), want 0", v, ok)
 	}
 }

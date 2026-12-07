@@ -58,6 +58,18 @@ type Client struct {
 	batCfgMu sync.Mutex
 	batCfg   *InternalBatteryConfig
 	batCfgAt time.Time
+
+	statusMu     sync.Mutex
+	statusCached *internalCachedStatus
+	statusAt     time.Time
+
+	powerUnitMu sync.Mutex
+	powerUnit   *InternalPowerUnitConfig
+	powerUnitAt time.Time
+
+	cmdMu     sync.Mutex
+	cmdCached *internalCachedCommands
+	cmdAt     time.Time
 }
 
 // New creates a new Solar API v1 HTTP client.
@@ -373,7 +385,7 @@ func (c *Client) doGetDigest(ctx context.Context, path string) ([]byte, int, err
 	if err != nil {
 		return nil, statusCode, err
 	}
-	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
+	if statusCode == http.StatusUnauthorized {
 		c.digest.clear()
 	}
 	return body, statusCode, nil

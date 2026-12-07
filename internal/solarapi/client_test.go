@@ -449,3 +449,157 @@ func TestInternalBatteryConfigDigestAuthAndCache(t *testing.T) {
 		t.Errorf("expected ErrInternalAPIUnauthorized for wrong password, got %v", badSnap.Errors["internal_battery_config"])
 	}
 }
+
+func TestInternalExtendedStatusPowerUnitAndCommands(t *testing.T) {
+	const (
+		wantUser  = "customer"
+		wantPass  = "pw123"
+		wantRealm = "Webinterface area"
+		wantNonce = "deadbeefcafebabe"
+	)
+
+	sha256Hex := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(sum[:])
+	}
+
+	requireDigest := func(w http.ResponseWriter, r *http.Request) bool {
+		auth := r.Header.Get("Authorization")
+		if auth == "" {
+			w.Header().Set("X-WWW-Authenticate", `Digest algorithm="SHA256", qop="auth", realm="`+wantRealm+`", nonce="`+wantNonce+`"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return false
+		}
+		if strings.Contains(auth, `algorithm="SHA256"`) || !strings.Contains(auth, `algorithm=SHA256`) {
+			w.WriteHeader(http.StatusBadRequest)
+			return false
+		}
+		params := map[string]string{}
+		for _, part := range strings.Split(strings.TrimPrefix(auth, "Digest "), ",") {
+			k, v, ok := strings.Cut(strings.TrimSpace(part), "=")
+			if ok {
+				params[strings.ToLower(strings.TrimSpace(k))] = strings.Trim(strings.TrimSpace(v), `"`)
+			}
+		}
+		ha1 := sha256Hex(wantUser + ":" + wantRealm + ":" + wantPass)
+		ha2 := sha256Hex(r.Method + ":" + r.URL.RequestURI())
+		wantResp := sha256Hex(ha1 + ":" + wantNonce + ":" + params["nc"] + ":" + params["cnonce"] + ":auth:" + ha2)
+		if params["username"] != wantUser || params["response"] != wantResp {
+			w.Header().Set("X-WWW-Authenticate", `Digest algorithm="SHA256", qop="auth", realm="`+wantRealm+`", nonce="`+wantNonce+`"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return false
+		}
+		return true
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/components/readable", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{}}}`))
+	})
+	mux.HandleFunc("/api/status/events", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[]`))
+	})
+	mux.HandleFunc("/api/status/devices", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[
+			{"status":1,"statusMessage":"STATE_RUNNING","type":"inverter"},
+			{"id":"Fronius_SmartMeter_1","status":1,"statusMessage":"STATE_RUNNING","type":"powermeter"},
+			{"id":"BYD_Storage_1","status":1,"statusMessage":"STATE_3","type":"battery"}
+		]`))
+	})
+	mux.HandleFunc("/api/status/version", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"swrevisions":{"GEN24":"1.42.9-1","KronosV3":"3.10.8-37567"}}`))
+	})
+	mux.HandleFunc("/api/status/network", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{
+			"eth0":{"network":{"interface_mode":"lan","status":"disconnected"}},
+			"wlan0":{"network":{"interface_mode":"station","status":"connected"}}
+		}`))
+	})
+	mux.HandleFunc("/api/status/common", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"updateRunning":false}`))
+	})
+	mux.HandleFunc("/api/config/batteries", func(w http.ResponseWriter, r *http.Request) {
+		if !requireDigest(w, r) {
+			return
+		}
+		_, _ = w.Write([]byte(`{"BAT_M0_SOC_MAX":97,"BAT_M0_SOC_MIN":25}`))
+	})
+	mux.HandleFunc("/api/config/powerunit", func(w http.ResponseWriter, r *http.Request) {
+		if !requireDigest(w, r) {
+			return
+		}
+		_, _ = w.Write([]byte(`{
+			"backuppower":{"DEVICE_MODE_BACKUPMODE_TYPE_U16":1},
+			"isowarning":{"ISO_MODE_WARNING_U16":0,"ISO_RESISTANCE_WARNINGTHRESHOLD_F32":100000.0},
+			"mppt":{
+				"PV_MODE_COMBINE_U16":0,
+				"mppt1":{"PV_MODE_DYNAMICPEAK_01_U16":1,"PV_POWERACTIVE_CONNECTED_PEAK_MAX_01_U32":5915},
+				"mppt2":{"PV_MODE_DYNAMICPEAK_02_U16":1,"PV_POWERACTIVE_CONNECTED_PEAK_MAX_02_U32":5005},
+				"mppt3":{},
+				"mppt4":{}
+			}
+		}`))
+	})
+	mux.HandleFunc("/api/commands/GetCloudConnectionStatus", func(w http.ResponseWriter, r *http.Request) {
+		if !requireDigest(w, r) {
+			return
+		}
+		_, _ = w.Write([]byte(`{"resultData":{"lastCloudTestStatus":"success","mqttConnected":true},"success":true}`))
+	})
+	mux.HandleFunc("/api/commands/GetNightPreservationLimit", func(w http.ResponseWriter, r *http.Request) {
+		if !requireDigest(w, r) {
+			return
+		}
+		_, _ = w.Write([]byte(`{"resultData":{"socMinValue":9.0},"success":true}`))
+	})
+	// Simulate 403 Forbidden for a technician-only command under customer role (must be skipped cleanly).
+	mux.HandleFunc("/api/commands/StandbyState", func(w http.ResponseWriter, r *http.Request) {
+		if !requireDigest(w, r) {
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	})
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := New(Options{
+		BaseURL:        srv.URL,
+		AuthUser:       wantUser,
+		AuthPassword:   wantPass,
+		ConfigCacheTTL: time.Minute,
+		HTTPClient:     srv.Client(),
+	})
+
+	snap := client.ScrapeInternal(context.Background())
+	if len(snap.Errors) != 0 {
+		t.Fatalf("unexpected errors (403 on optional command should be skipped cleanly): %v", snap.Errors)
+	}
+	if len(snap.Devices) != 3 {
+		t.Fatalf("expected 3 devices, got %d", len(snap.Devices))
+	}
+	if snap.FirmwareVersions["GEN24"] != "1.42.9-1" {
+		t.Errorf("GEN24 firmware = %q, want 1.42.9-1", snap.FirmwareVersions["GEN24"])
+	}
+	if len(snap.NetworkIfs) != 2 || !snap.NetworkIfs[1].Connected || snap.NetworkIfs[1].Name != "wlan0" {
+		t.Errorf("unexpected network interfaces: %+v", snap.NetworkIfs)
+	}
+	if snap.UpdateRunning == nil || *snap.UpdateRunning {
+		t.Errorf("UpdateRunning = %v, want false", snap.UpdateRunning)
+	}
+	if snap.PowerUnitConfig == nil || len(snap.PowerUnitConfig.MPPTs) != 2 {
+		t.Fatalf("unexpected PowerUnitConfig: %+v", snap.PowerUnitConfig)
+	}
+	if *snap.PowerUnitConfig.MPPTs[0].ConnectedPeakPowerW != 5915 || *snap.PowerUnitConfig.MPPTs[1].ConnectedPeakPowerW != 5005 {
+		t.Errorf("unexpected MPPT peak powers: %+v", snap.PowerUnitConfig.MPPTs)
+	}
+	if snap.CommandStatus == nil || snap.CommandStatus.CloudMQTTConnected == nil || !*snap.CommandStatus.CloudMQTTConnected {
+		t.Errorf("expected CloudMQTTConnected=true, got %+v", snap.CommandStatus)
+	}
+	if snap.CommandStatus.NightPreservationSoC == nil || math.Abs(*snap.CommandStatus.NightPreservationSoC-0.09) > 1e-6 {
+		t.Errorf("NightPreservationSoC = %v, want 0.09", snap.CommandStatus.NightPreservationSoC)
+	}
+	if snap.CommandStatus.InverterStandby != nil {
+		t.Errorf("expected InverterStandby=nil on 403, got %v", *snap.CommandStatus.InverterStandby)
+	}
+}

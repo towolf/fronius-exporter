@@ -114,15 +114,21 @@ type Collector struct {
 	invBatEnergyCharged     *prometheus.Desc
 	invBatEnergyDischarged  *prometheus.Desc
 	invSurplusPowerAvail    *prometheus.Desc
+	invBackupModeType       *prometheus.Desc
+	invIsoWarnThreshold     *prometheus.Desc
+	invIsoWarnEnabled       *prometheus.Desc
+	invStandby              *prometheus.Desc
 
-	// MPPT / DC channel metrics (SunSpec Model 160 / Solar API fallback)
-	mpptVoltage     *prometheus.Desc
-	mpptCurrent     *prometheus.Desc
-	mpptPower       *prometheus.Desc
-	mpptEnergyTotal *prometheus.Desc
-	mpptState       *prometheus.Desc
-	mpptTemperature *prometheus.Desc
-	mpptEvents      *prometheus.Desc
+	// MPPT / DC channel metrics (SunSpec Model 160 / Solar API fallback / PowerUnit config)
+	mpptVoltage            *prometheus.Desc
+	mpptCurrent            *prometheus.Desc
+	mpptPower              *prometheus.Desc
+	mpptEnergyTotal        *prometheus.Desc
+	mpptState              *prometheus.Desc
+	mpptTemperature        *prometheus.Desc
+	mpptEvents             *prometheus.Desc
+	mpptConnectedPeakPower *prometheus.Desc
+	mpptDynamicPeakMode    *prometheus.Desc
 
 	// Storage / Battery metrics (Model 124 + Solar API Storage + optional Internal BMS)
 	storInfo               *prometheus.Desc
@@ -161,8 +167,9 @@ type Collector struct {
 	storServiceModeEnabled *prometheus.Desc
 	storCfgGridChargingEna *prometheus.Desc
 	storCfgACChargingEna   *prometheus.Desc
-	storSupportSoCActive   *prometheus.Desc
-	storSupportSoCRatio    *prometheus.Desc
+	storSupportSoCActive       *prometheus.Desc
+	storSupportSoCRatio        *prometheus.Desc
+	storNightPreservationRatio *prometheus.Desc
 
 	// Smart Meter metrics (Model 213/203 + Solar API metadata/fallback)
 	meterInfo                 *prometheus.Desc
@@ -204,6 +211,14 @@ type Collector struct {
 	eventOccurrences *prometheus.Desc
 	eventLastTS      *prometheus.Desc
 	eventsActiveCnt  *prometheus.Desc
+
+	// GEN24 system/status/cloud internal API metrics
+	deviceStatus            *prometheus.Desc
+	deviceStatusInfo        *prometheus.Desc
+	firmwareInfo            *prometheus.Desc
+	networkIfaceConnected   *prometheus.Desc
+	firmwareUpdateRunning   *prometheus.Desc
+	cloudMQTTConnected      *prometheus.Desc
 
 	eventMu          sync.Mutex
 	knownEvents      map[eventKey]struct{}
@@ -315,6 +330,10 @@ func New(opts Options) *Collector {
 	c.invBatEnergyCharged = reg("inverter_battery_energy_charged_watthours_total", "[internal_api] Inverter DC-side cumulative energy charged into battery in Watt-hours.", "inverter")
 	c.invBatEnergyDischarged = reg("inverter_battery_energy_discharged_watthours_total", "[internal_api] Inverter DC-side cumulative energy discharged from battery in Watt-hours.", "inverter")
 	c.invSurplusPowerAvail = reg("inverter_surplus_power_available", "[internal_api] Whether inverter power manager reports surplus PV power available (1=yes, 0=no).", "inverter")
+	c.invBackupModeType = reg("inverter_backup_mode_type", "[internal_api] Configured emergency backup power mode (0=Off, 1=FullBackup, 2=PvPoint, 3=PvPointComfort, 4=BackupSupport).", "inverter")
+	c.invIsoWarnThreshold = reg("inverter_insulation_warning_threshold_ohms", "[internal_api] Configured PV DC insulation resistance warning threshold in Ohms.", "inverter")
+	c.invIsoWarnEnabled = reg("inverter_insulation_warning_enabled", "[internal_api] Whether PV DC insulation resistance warning is enabled (1=enabled, 0=disabled).", "inverter")
+	c.invStandby = reg("inverter_standby", "[internal_api] Whether the inverter is currently in standby state (1=standby, 0=active).", "inverter")
 
 	// MPPT / DC channels
 	c.mpptVoltage = reg("mppt_voltage_volts", "[modbus; fallback: solar_api] DC channel voltage in Volts (PV strings and GEN24 battery charge/discharge paths).", "inverter", "module", "name")
@@ -324,6 +343,8 @@ func New(opts Options) *Collector {
 	c.mpptState = reg("mppt_operating_state", "[modbus] SunSpec Model 160 DC channel operating state.", "inverter", "module", "name")
 	c.mpptTemperature = reg("mppt_temperature_celsius", "[modbus] SunSpec Model 160 DC channel temperature in degrees Celsius.", "inverter", "module", "name")
 	c.mpptEvents = reg("mppt_events_bitmask", "[modbus] SunSpec Model 160 DC channel event bitmask.", "inverter", "module", "name")
+	c.mpptConnectedPeakPower = reg("mppt_connected_peak_power_watts", "[internal_api] Configured connected PV string peak power (Wp) per MPPT input.", "inverter", "module")
+	c.mpptDynamicPeakMode = reg("mppt_dynamic_peak_mode", "[internal_api] Configured Fronius Dynamic Peak Manager shadow management mode per MPPT (0=off, 1=on, 2=on_mlsd).", "inverter", "module")
 
 	// Storage / Battery
 	c.storInfo = reg("storage_info", "[solar_api] Battery storage system hardware metadata (e.g., BYD HVS+).", "storage", "manufacturer", "model", "serial")
@@ -364,6 +385,7 @@ func New(opts Options) *Collector {
 	c.storCfgACChargingEna = reg("storage_config_ac_charging_enabled", "[internal_api] WebUI configured allow-charging-from-AC-generators toggle (1=enabled, 0=disabled, HYB_BM_CHARGEFROMAC).", "storage")
 	c.storSupportSoCActive = reg("storage_support_soc_active", "[internal_api] Whether Fronius Support-SoC feature is active (1=active, 0=inactive, supportSocActive).", "storage")
 	c.storSupportSoCRatio = reg("storage_support_soc_ratio", "[internal_api] Configured Fronius Support-SoC target ratio (0 to 1, supportSoc).", "storage")
+	c.storNightPreservationRatio = reg("storage_night_preservation_soc_ratio", "[internal_api] Configured battery night preservation minimum state-of-charge ratio (0 to 1, GetNightPreservationLimit).", "storage")
 
 	// Smart Meter
 	c.meterInfo = reg("meter_info", "[modbus; fallback: solar_api] Smart Meter hardware metadata.", "meter", "manufacturer", "model", "version", "serial")
@@ -405,6 +427,14 @@ func New(opts Options) *Collector {
 	c.eventOccurrences = reg("event_occurrences_total", "[internal_api] Monotonic count of distinct service event occurrences observed from GEN24 /api/status/events (catches transient glitches between scrapes).", "code", "event_id", "label", "source_id", "severity")
 	c.eventLastTS = reg("event_last_timestamp_seconds", "[internal_api] Unix timestamp of the most recent occurrence of a GEN24 service event.", "code", "event_id", "label", "source_id", "severity")
 	c.eventsActiveCnt = reg("events_active_count", "[internal_api] Total number of currently active GEN24 service event conditions.")
+
+	// GEN24 system/status/cloud internal API metrics
+	c.deviceStatus = reg("device_status", "[internal_api] Operational status code reported by GEN24 /api/status/devices for each subsystem.", "type", "id")
+	c.deviceStatusInfo = reg("device_status_info", "[internal_api] Operational status message metadata reported by GEN24 /api/status/devices.", "type", "id", "status_message")
+	c.firmwareInfo = reg("firmware_info", "[internal_api] GEN24 subsystem firmware version metadata from /api/status/version.", "component", "version")
+	c.networkIfaceConnected = reg("network_interface_connected", "[internal_api] Whether a GEN24 network interface is connected (1=connected, 0=disconnected).", "interface", "mode")
+	c.firmwareUpdateRunning = reg("firmware_update_running", "[internal_api] Whether a GEN24 firmware update is currently in progress (1=running, 0=idle).")
+	c.cloudMQTTConnected = reg("cloud_mqtt_connected", "[internal_api] Whether GEN24 Solar.web cloud MQTT connection is active (1=connected, 0=disconnected).")
 
 	return c
 }
@@ -971,6 +1001,50 @@ func (c *Collector) emitInternalAPI(ch chan<- prometheus.Metric, snap *solarapi.
 		emitBool(ch, c.storCfgACChargingEna, cfg.ChargeFromACEnabled, storID)
 		emitBool(ch, c.storSupportSoCActive, cfg.SupportSoCActive, storID)
 		emitGauge(ch, c.storSupportSoCRatio, cfg.SupportSoCRatio, storID)
+	}
+
+	for _, dev := range snap.Devices {
+		devID := dev.ID
+		if devID == "" {
+			if dev.Type == "inverter" {
+				devID = c.invLabelID
+			} else {
+				devID = "0"
+			}
+		}
+		v := dev.Status
+		emitGauge(ch, c.deviceStatus, &v, dev.Type, devID)
+		if dev.StatusMessage != "" {
+			ch <- prometheus.MustNewConstMetric(c.deviceStatusInfo, prometheus.GaugeValue, 1, dev.Type, devID, dev.StatusMessage)
+		}
+	}
+
+	for _, comp := range sortedStringKeys(snap.FirmwareVersions) {
+		ch <- prometheus.MustNewConstMetric(c.firmwareInfo, prometheus.GaugeValue, 1, comp, snap.FirmwareVersions[comp])
+	}
+
+	for _, iface := range snap.NetworkIfs {
+		conn := iface.Connected
+		emitBool(ch, c.networkIfaceConnected, &conn, iface.Name, iface.Mode)
+	}
+
+	emitBool(ch, c.firmwareUpdateRunning, snap.UpdateRunning)
+
+	if pu := snap.PowerUnitConfig; pu != nil {
+		invID := c.invLabelID
+		for _, m := range pu.MPPTs {
+			emitGauge(ch, c.mpptConnectedPeakPower, m.ConnectedPeakPowerW, invID, m.Module)
+			emitGauge(ch, c.mpptDynamicPeakMode, m.DynamicPeakMode, invID, m.Module)
+		}
+		emitGauge(ch, c.invBackupModeType, pu.BackupModeType, invID)
+		emitGauge(ch, c.invIsoWarnThreshold, pu.InsulationWarningThreshold, invID)
+		emitBool(ch, c.invIsoWarnEnabled, pu.InsulationWarningEnabled, invID)
+	}
+
+	if cmd := snap.CommandStatus; cmd != nil {
+		emitBool(ch, c.cloudMQTTConnected, cmd.CloudMQTTConnected)
+		emitGauge(ch, c.storNightPreservationRatio, cmd.NightPreservationSoC, "0")
+		emitBool(ch, c.invStandby, cmd.InverterStandby, c.invLabelID)
 	}
 }
 

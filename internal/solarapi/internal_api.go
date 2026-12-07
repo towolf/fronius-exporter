@@ -110,13 +110,19 @@ type InternalBatteryConfig struct {
 
 // InternalSnapshot aggregates optional opt-in GEN24 internal endpoint results.
 type InternalSnapshot struct {
-	BMS           []InternalBMSData
-	Cache         []InternalCacheData
-	Meters        []InternalMeterData
-	Events        []InternalEvent
-	EventsOK      bool
-	BatteryConfig *InternalBatteryConfig
-	Errors        map[string]error
+	BMS              []InternalBMSData
+	Cache            []InternalCacheData
+	Meters           []InternalMeterData
+	Events           []InternalEvent
+	EventsOK         bool
+	Devices          []InternalDeviceStatus
+	FirmwareVersions map[string]string
+	NetworkIfs       []InternalNetworkInterface
+	UpdateRunning    *bool
+	BatteryConfig    *InternalBatteryConfig
+	PowerUnitConfig  *InternalPowerUnitConfig
+	CommandStatus    *InternalCommandStatus
+	Errors           map[string]error
 }
 
 // AnySuccess returns true if at least one internal component returned usable data.
@@ -124,7 +130,10 @@ func (s *InternalSnapshot) AnySuccess() bool {
 	if s == nil {
 		return false
 	}
-	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0 || s.EventsOK || s.BatteryConfig != nil
+	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0 || s.EventsOK ||
+		len(s.Devices) > 0 || len(s.FirmwareVersions) > 0 || len(s.NetworkIfs) > 0 ||
+		s.UpdateRunning != nil || s.BatteryConfig != nil || s.PowerUnitConfig != nil ||
+		s.CommandStatus != nil
 }
 
 type internalComponentEntry struct {
@@ -132,26 +141,35 @@ type internalComponentEntry struct {
 	Channels   map[string]float64 `json:"channels"`
 }
 
-// ScrapeInternal fetches the opt-in GEN24 internal endpoints /components/readable,
-// /api/status/events, and (when auth credentials are configured) /api/config/batteries
-// concurrently, dynamically classifying BYD BMS, Fronius Inverter, Smart Meter,
-// service events, and battery configuration entries.
+// ScrapeInternal fetches the opt-in GEN24 internal endpoints concurrently:
+//   - Live every scrape: /components/readable, /api/status/events, /api/status/devices
+//   - Cached (ConfigCacheTTL): /api/status/{version,network,common}
+//   - Authenticated & cached (when auth credentials are set):
+//     /api/config/batteries, /api/config/powerunit, and /api/commands/{GetCloudConnectionStatus,GetNightPreservationLimit,StandbyState}
 func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 	snap := &InternalSnapshot{
 		Errors: make(map[string]error),
 	}
 
 	var (
-		entries    map[string]internalComponentEntry
-		compErr    error
-		events     []InternalEvent
-		eventsErr  error
-		batCfg     *InternalBatteryConfig
-		batCfgErr  error
-		wg         sync.WaitGroup
+		entries      map[string]internalComponentEntry
+		compErr      error
+		events       []InternalEvent
+		eventsErr    error
+		devices      []InternalDeviceStatus
+		devicesErr   error
+		cachedStatus *internalCachedStatus
+		statusErrs   map[string]error
+		batCfg       *InternalBatteryConfig
+		batCfgErr    error
+		puCfg        *InternalPowerUnitConfig
+		puCfgErr     error
+		cmdStatus    *InternalCommandStatus
+		cmdErrs      map[string]error
+		wg           sync.WaitGroup
 	)
 
-	wg.Add(2)
+	wg.Add(4)
 	go func() {
 		defer wg.Done()
 		entries, compErr = c.fetchInternalComponents(ctx, pathInternalReadable)
@@ -160,11 +178,27 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 		defer wg.Done()
 		events, eventsErr = c.fetchInternalEvents(ctx, pathInternalEvents)
 	}()
+	go func() {
+		defer wg.Done()
+		devices, devicesErr = c.fetchInternalDevices(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		cachedStatus, statusErrs = c.getInternalCachedStatus(ctx)
+	}()
 	if c.digest != nil {
-		wg.Add(1)
+		wg.Add(3)
 		go func() {
 			defer wg.Done()
 			batCfg, batCfgErr = c.getInternalBatteryConfig(ctx)
+		}()
+		go func() {
+			defer wg.Done()
+			puCfg, puCfgErr = c.getInternalPowerUnitConfig(ctx)
+		}()
+		go func() {
+			defer wg.Done()
+			cmdStatus, cmdErrs = c.getInternalCommands(ctx)
 		}()
 	}
 	wg.Wait()
@@ -200,12 +234,48 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 		snap.EventsOK = true
 	}
 
+	if devicesErr != nil {
+		if !errors.Is(devicesErr, errOptionalEndpointSkipped) {
+			snap.Errors["internal_devices"] = devicesErr
+			c.logger.Warn("Internal devices API scrape failed", "path", pathInternalStatusDevices, "err", devicesErr)
+		}
+	} else if len(devices) > 0 {
+		snap.Devices = devices
+	}
+
+	for k, err := range statusErrs {
+		snap.Errors[k] = err
+		c.logger.Warn("Internal status API scrape failed", "endpoint", k, "err", err)
+	}
+	if cachedStatus != nil {
+		snap.FirmwareVersions = cachedStatus.FirmwareVersions
+		snap.NetworkIfs = cachedStatus.NetworkIfs
+		snap.UpdateRunning = cachedStatus.UpdateRunning
+	}
+
 	if c.digest != nil {
 		if batCfgErr != nil {
 			snap.Errors["internal_battery_config"] = batCfgErr
 			c.logger.Warn("Internal battery config API scrape failed", "path", pathInternalBatteryConfig, "err", batCfgErr)
 		} else if batCfg != nil {
 			snap.BatteryConfig = batCfg
+		}
+
+		if puCfgErr != nil {
+			if !errors.Is(puCfgErr, errOptionalEndpointSkipped) {
+				snap.Errors["internal_powerunit_config"] = puCfgErr
+				c.logger.Warn("Internal powerunit config API scrape failed", "path", pathInternalPowerUnit, "err", puCfgErr)
+			}
+		} else if puCfg != nil {
+			snap.PowerUnitConfig = puCfg
+		}
+
+		for k, err := range cmdErrs {
+			snap.Errors[k] = err
+			c.logger.Warn("Internal command API scrape failed", "endpoint", k, "err", err)
+		}
+		if cmdStatus != nil {
+			snap.CommandStatus = cmdStatus
 		}
 	}
 

@@ -19,7 +19,7 @@ On a Fronius Symo GEN24 10 Plus + BYD HVS+, neither interface exposes everything
 | Fronius `DeviceStatus` (`StatusCode`, `ErrorCode`, `InverterState`) & `Battery_Mode` | SunSpec `St`/`StVnd` only | **`GetInverterRealtimeData.cgi`** | **Solar API** |
 | Smart Meter 3-phase power, V, A, Hz, PF, import/export Wh, reactive/apparent energy | **Unit ID 200: Models 211–214 / 201–204** | `GetMeterRealtimeData.cgi` (+ `Meter_Location_Current`) | **Modbus** + Solar API location |
 | Fronius Ohmpilot (auto-discovered via `GetActiveDeviceInfo.cgi`) | Not exposed | **`GetOhmPilotRealtimeData.cgi`** | **Solar API** |
-| BYD SOH %, min/max cell temp, BMS dynamic limits, inverter fan duty cycle %, module temps, uptime, 1-Ws battery energy, simultaneous service events, configured battery SoC limits | Not exposed | Not in Solar API v1 | **Optional `--internal-api.enabled`** (`/components/readable`, `/api/status/events`, and authenticated `/api/config/batteries`) |
+| BYD SOH %, min/max cell temp, BMS dynamic limits, inverter fan duty cycle %, module temps, uptime, 1-Ws battery energy, simultaneous service events, device/firmware/network status, configured battery & MPPT peak limits, cloud MQTT status | Not exposed | Not in Solar API v1 | **Optional `--internal-api.enabled`** (`/components/readable`, `/api/status/*`, and authenticated `/api/config/{batteries,powerunit}`, `/api/commands/*`) |
 
 ## Quick Start
 
@@ -92,7 +92,7 @@ Every flag can also be set via an environment variable (`FRONIUS_*`). CLI flags 
 | `--solar-api.headers` | `FRONIUS_SOLAR_API_HEADERS` | `""` | Optional `Key=Value,Key2=Value2` HTTP headers |
 | `--internal-api.enabled` | `FRONIUS_INTERNAL_API_ENABLED` | `false` | Opt-in GEN24 `/components/readable` and `/api/status/events` collection |
 | `--internal-api.auth-user` | `FRONIUS_AUTH_USER` | `customer` | GEN24 WebUI Digest auth username for authenticated config endpoints |
-| `--internal-api.auth-password` | `FRONIUS_AUTH_PASSWORD` | `""` | GEN24 WebUI Digest auth password; when set with `--internal-api.enabled`, scrapes `/api/config/batteries` |
+| `--internal-api.auth-password` | `FRONIUS_AUTH_PASSWORD` | `""` | GEN24 WebUI Digest auth password; when set with `--internal-api.enabled`, scrapes `/api/config/{batteries,powerunit}` and `/api/commands/*` |
 | `--internal-api.config-cache-ttl` | `FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL` | `60s` | Cache TTL for authenticated GEN24 config endpoints |
 
 ## Sign Conventions & Label Alignment

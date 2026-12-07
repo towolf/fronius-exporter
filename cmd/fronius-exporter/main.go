@@ -94,15 +94,20 @@ func main() {
 		invLabelID = strconv.Itoa(int(cfg.Modbus.InverterUnitID))
 	}
 
-	col := collector.New(collector.Options{
-		Modbus:          mc,
-		SolarAPI:        sc,
+	colOpts := collector.Options{
 		EnableSolarAPI:  cfg.SolarAPI.Enabled,
 		EnableInternal:  cfg.InternalAPI.Enabled,
 		ScrapeTimeout:   cfg.ScrapeTimeout,
 		InverterLabelID: invLabelID,
 		Logger:          logger.With("component", "collector"),
-	})
+	}
+	if mc != nil {
+		colOpts.Modbus = mc
+	}
+	if sc != nil {
+		colOpts.SolarAPI = sc
+	}
+	col := collector.New(colOpts)
 
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(
