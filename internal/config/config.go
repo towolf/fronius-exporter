@@ -49,9 +49,12 @@ type SolarAPIConfig struct {
 }
 
 // InternalAPIConfig configures optional opt-in scraping of GEN24 internal endpoints
-// (/components/BatteryManagementSystem/readable, /components/cache/readable).
+// (/components/readable, /api/status/events, and authenticated /api/config/batteries).
 type InternalAPIConfig struct {
-	Enabled bool
+	Enabled        bool
+	AuthUser       string
+	AuthPassword   string
+	ConfigCacheTTL time.Duration
 }
 
 // DefaultConfig returns a Config populated with sensible defaults for a Fronius Symo GEN24 Plus.
@@ -77,7 +80,9 @@ func DefaultConfig() Config {
 			Headers:    http.Header{},
 		},
 		InternalAPI: InternalAPIConfig{
-			Enabled: false,
+			Enabled:        false,
+			AuthUser:       "customer",
+			ConfigCacheTTL: 60 * time.Second,
 		},
 	}
 }
@@ -116,7 +121,10 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 		solarTimeout   = envDuration(lookupEnv, "FRONIUS_SOLAR_API_TIMEOUT", cfg.SolarAPI.Timeout)
 		solarInvID     = envString(lookupEnv, "FRONIUS_SOLAR_API_INVERTER_ID", cfg.SolarAPI.InverterID)
 		solarHeaders   = envString(lookupEnv, "FRONIUS_SOLAR_API_HEADERS", "")
-		internalAPI    = envBool(lookupEnv, "FRONIUS_INTERNAL_API_ENABLED", cfg.InternalAPI.Enabled)
+		internalAPI      = envBool(lookupEnv, "FRONIUS_INTERNAL_API_ENABLED", cfg.InternalAPI.Enabled)
+		authUser         = envString(lookupEnv, "FRONIUS_AUTH_USER", cfg.InternalAPI.AuthUser)
+		authPassword     = envString(lookupEnv, "FRONIUS_AUTH_PASSWORD", cfg.InternalAPI.AuthPassword)
+		configCacheTTL   = envDuration(lookupEnv, "FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL", cfg.InternalAPI.ConfigCacheTTL)
 	)
 
 	fs.StringVar(&listenAddr, "listen-addr", listenAddr, "Address to listen on for HTTP scrapes (env: FRONIUS_LISTEN_ADDR)")
@@ -140,7 +148,10 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 	fs.StringVar(&solarInvID, "solar-api.inverter-id", solarInvID, "Fallback inverter DeviceId for Solar API device queries (env: FRONIUS_SOLAR_API_INVERTER_ID)")
 	fs.StringVar(&solarHeaders, "solar-api.headers", solarHeaders, "Optional comma-separated HTTP headers as Key=Value (env: FRONIUS_SOLAR_API_HEADERS)")
 
-	fs.BoolVar(&internalAPI, "internal-api.enabled", internalAPI, "Opt-in: also query undocumented GEN24 /components/readable endpoint for BYD SOH, min/max cell temp, BMS power limits, inverter fan speed, module temps, uptime (env: FRONIUS_INTERNAL_API_ENABLED)")
+	fs.BoolVar(&internalAPI, "internal-api.enabled", internalAPI, "Opt-in: also query undocumented GEN24 /components/readable and /api/status/events endpoints (env: FRONIUS_INTERNAL_API_ENABLED)")
+	fs.StringVar(&authUser, "internal-api.auth-user", authUser, "GEN24 WebUI Digest auth username for authenticated config endpoints such as /api/config/batteries (env: FRONIUS_AUTH_USER)")
+	fs.StringVar(&authPassword, "internal-api.auth-password", authPassword, "GEN24 WebUI Digest auth password; when set with --internal-api.enabled, scrapes /api/config/batteries (env: FRONIUS_AUTH_PASSWORD)")
+	fs.DurationVar(&configCacheTTL, "internal-api.config-cache-ttl", configCacheTTL, "Cache TTL for authenticated GEN24 config endpoints like /api/config/batteries (env: FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL)")
 
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
@@ -205,7 +216,10 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 			Headers:    parsedHeaders,
 		},
 		InternalAPI: InternalAPIConfig{
-			Enabled: internalAPI,
+			Enabled:        internalAPI,
+			AuthUser:       strings.TrimSpace(authUser),
+			AuthPassword:   authPassword,
+			ConfigCacheTTL: configCacheTTL,
 		},
 	}
 
@@ -244,6 +258,12 @@ func (c Config) Validate() error {
 		}
 		if c.SolarAPI.Timeout <= 0 {
 			return errors.New("--solar-api.timeout must be positive")
+		}
+		if c.InternalAPI.ConfigCacheTTL < 0 {
+			return errors.New("--internal-api.config-cache-ttl must not be negative")
+		}
+		if c.InternalAPI.AuthPassword != "" && c.InternalAPI.AuthUser == "" {
+			return errors.New("--internal-api.auth-user must not be empty when --internal-api.auth-password is set")
 		}
 	}
 	switch c.LogLevel {

@@ -2,11 +2,16 @@ package solarapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestSolarAPIScrapeGen24Full(t *testing.T) {
@@ -302,5 +307,145 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 	}
 	if !errors.Is(unauthSnap.Errors["internal_readable"], ErrInternalAPIUnauthorized) {
 		t.Errorf("expected ErrInternalAPIUnauthorized, got %v", unauthSnap.Errors["internal_readable"])
+	}
+}
+
+func TestInternalBatteryConfigDigestAuthAndCache(t *testing.T) {
+	const (
+		wantUser  = "customer"
+		wantPass  = "s3cr3t!"
+		wantRealm = "Webinterface area"
+		wantNonce = "5451636252647463"
+	)
+
+	sha256Hex := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(sum[:])
+	}
+
+	var configHits atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/components/readable", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{}}}`))
+	})
+	mux.HandleFunc("/api/status/events", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[]`))
+	})
+	mux.HandleFunc("/api/config/batteries", func(w http.ResponseWriter, r *http.Request) {
+		configHits.Add(1)
+		auth := r.Header.Get("Authorization")
+		if auth == "" {
+			w.Header().Set("X-WWW-Authenticate", `Digest algorithm="SHA256", qop="auth", realm="`+wantRealm+`", nonce="`+wantNonce+`"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		// Match real Fronius GEN24 nginx: quoted algorithm="SHA256" causes 400 Bad Request.
+		if strings.Contains(auth, `algorithm="SHA256"`) || !strings.Contains(auth, `algorithm=SHA256`) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		ch, err := parseDigestChallenge(auth)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		// Extract nc, cnonce, response from Authorization header.
+		params := map[string]string{}
+		for _, part := range strings.Split(strings.TrimPrefix(auth, "Digest "), ",") {
+			k, v, ok := strings.Cut(strings.TrimSpace(part), "=")
+			if ok {
+				params[strings.ToLower(strings.TrimSpace(k))] = strings.Trim(strings.TrimSpace(v), `"`)
+			}
+		}
+		ha1 := sha256Hex(wantUser + ":" + wantRealm + ":" + wantPass)
+		ha2 := sha256Hex(r.Method + ":" + r.URL.RequestURI())
+		wantResp := sha256Hex(ha1 + ":" + wantNonce + ":" + params["nc"] + ":" + params["cnonce"] + ":auth:" + ha2)
+		if ch.realm != wantRealm || ch.nonce != wantNonce || params["username"] != wantUser || params["response"] != wantResp {
+			w.Header().Set("X-WWW-Authenticate", `Digest algorithm="SHA256", qop="auth", realm="`+wantRealm+`", nonce="`+wantNonce+`"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{
+			"BAT_CALIBRATION": false,
+			"BAT_ENABLED": true,
+			"BAT_M0_SOC_MAX": 97,
+			"BAT_M0_SOC_MIN": 25,
+			"BAT_M0_SOC_MODE": "manual",
+			"BAT_SERVICE_ON": false,
+			"HYB_BACKUP_CRITICALSOC": 7,
+			"HYB_BACKUP_RESERVED": 7,
+			"HYB_BM_CHARGEFROMAC": false,
+			"HYB_EVU_CHARGEFROMGRID": false,
+			"supportSoc": 70,
+			"supportSocActive": false,
+			"supportSocMode": "auto"
+		}`))
+	})
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	client := New(Options{
+		BaseURL:        srv.URL,
+		AuthUser:       wantUser,
+		AuthPassword:   wantPass,
+		ConfigCacheTTL: time.Minute,
+		HTTPClient:     srv.Client(),
+	})
+
+	snap := client.ScrapeInternal(context.Background())
+	if len(snap.Errors) != 0 {
+		t.Fatalf("unexpected errors: %v", snap.Errors)
+	}
+	if snap.BatteryConfig == nil {
+		t.Fatal("expected BatteryConfig to be populated")
+	}
+	bc := snap.BatteryConfig
+	if bc.SoCMaxRatio == nil || math.Abs(*bc.SoCMaxRatio-0.97) > 1e-6 {
+		t.Errorf("SoCMaxRatio = %v, want 0.97", bc.SoCMaxRatio)
+	}
+	if bc.SoCMinRatio == nil || math.Abs(*bc.SoCMinRatio-0.25) > 1e-6 {
+		t.Errorf("SoCMinRatio = %v, want 0.25", bc.SoCMinRatio)
+	}
+	if bc.SoCMode != "manual" {
+		t.Errorf("SoCMode = %q, want manual", bc.SoCMode)
+	}
+	if bc.BackupReservedRatio == nil || math.Abs(*bc.BackupReservedRatio-0.07) > 1e-6 {
+		t.Errorf("BackupReservedRatio = %v, want 0.07", bc.BackupReservedRatio)
+	}
+	if bc.BackupCriticalSoCRatio == nil || math.Abs(*bc.BackupCriticalSoCRatio-0.07) > 1e-6 {
+		t.Errorf("BackupCriticalSoCRatio = %v, want 0.07", bc.BackupCriticalSoCRatio)
+	}
+	if bc.ChargeFromGridEnabled == nil || *bc.ChargeFromGridEnabled {
+		t.Errorf("ChargeFromGridEnabled = %v, want false", bc.ChargeFromGridEnabled)
+	}
+	if bc.SupportSoCRatio == nil || math.Abs(*bc.SupportSoCRatio-0.70) > 1e-6 {
+		t.Errorf("SupportSoCRatio = %v, want 0.70", bc.SupportSoCRatio)
+	}
+	// First scrape should hit /api/config/batteries twice (401 challenge + 200 digest).
+	if got := configHits.Load(); got != 2 {
+		t.Errorf("initial configHits = %d, want 2 (401 + 200)", got)
+	}
+
+	// Second scrape within TTL should hit cache (0 additional HTTP calls).
+	snap2 := client.ScrapeInternal(context.Background())
+	if snap2.BatteryConfig == nil || math.Abs(*snap2.BatteryConfig.SoCMaxRatio-0.97) > 1e-6 {
+		t.Fatalf("expected cached BatteryConfig, got %+v", snap2.BatteryConfig)
+	}
+	if got := configHits.Load(); got != 2 {
+		t.Errorf("after cached scrape configHits = %d, want 2", got)
+	}
+
+	// Wrong password should fail with ErrInternalAPIUnauthorized.
+	badClient := New(Options{
+		BaseURL:        srv.URL,
+		AuthUser:       wantUser,
+		AuthPassword:   "wrong-pw",
+		ConfigCacheTTL: time.Minute,
+		HTTPClient:     srv.Client(),
+	})
+	badSnap := badClient.ScrapeInternal(context.Background())
+	if !errors.Is(badSnap.Errors["internal_battery_config"], ErrInternalAPIUnauthorized) {
+		t.Errorf("expected ErrInternalAPIUnauthorized for wrong password, got %v", badSnap.Errors["internal_battery_config"])
 	}
 }

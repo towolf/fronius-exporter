@@ -51,6 +51,7 @@ func main() {
 		"solar_api_enabled", cfg.SolarAPI.Enabled,
 		"solar_api_url", cfg.SolarAPI.BaseURL,
 		"internal_api_enabled", cfg.InternalAPI.Enabled,
+		"internal_api_auth_enabled", cfg.InternalAPI.AuthPassword != "",
 	)
 
 	var mc *modbusclient.Client
@@ -81,6 +82,9 @@ func main() {
 			Timeout:            cfg.SolarAPI.Timeout,
 			FallbackInverterID: cfg.SolarAPI.InverterID,
 			Headers:            cfg.SolarAPI.Headers,
+			AuthUser:           cfg.InternalAPI.AuthUser,
+			AuthPassword:       cfg.InternalAPI.AuthPassword,
+			ConfigCacheTTL:     cfg.InternalAPI.ConfigCacheTTL,
 			Logger:             logger.With("component", "solar_api"),
 		})
 	}

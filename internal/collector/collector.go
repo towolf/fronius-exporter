@@ -152,6 +152,17 @@ type Collector struct {
 	storDischargePowerLim  *prometheus.Desc
 	storStatusBitmask      *prometheus.Desc
 	storWarningCode        *prometheus.Desc
+	storMaxSoCLimitRatio   *prometheus.Desc
+	storMinSoCLimitRatio   *prometheus.Desc
+	storBackupReserveRatio *prometheus.Desc
+	storBackupCritSoCRatio *prometheus.Desc
+	storSoCModeInfo        *prometheus.Desc
+	storCalibrationEnabled *prometheus.Desc
+	storServiceModeEnabled *prometheus.Desc
+	storCfgGridChargingEna *prometheus.Desc
+	storCfgACChargingEna   *prometheus.Desc
+	storSupportSoCActive   *prometheus.Desc
+	storSupportSoCRatio    *prometheus.Desc
 
 	// Smart Meter metrics (Model 213/203 + Solar API metadata/fallback)
 	meterInfo                 *prometheus.Desc
@@ -318,7 +329,7 @@ func New(opts Options) *Collector {
 	c.storInfo = reg("storage_info", "[solar_api] Battery storage system hardware metadata (e.g., BYD HVS+).", "storage", "manufacturer", "model", "serial")
 	c.storSoCRatio = reg("storage_soc_ratio", "[modbus; fallback: solar_api] Battery state of charge ratio (0 to 1).", "storage")
 	c.storChargeStatus = reg("storage_charge_status", "[modbus] SunSpec Model 124 battery charging state (1=Off, 2=Empty, 3=Discharging, 4=Charging, 5=Full, 6=Holding, 7=Testing).", "storage")
-	c.storMinReserveRatio = reg("storage_min_reserve_ratio", "[modbus] Configured minimum battery state-of-charge reserve ratio (0 to 1, SunSpec Model 124).", "storage")
+	c.storMinReserveRatio = reg("storage_min_reserve_ratio", "[modbus; fallback: internal_api] Configured minimum battery state-of-charge reserve ratio (0 to 1, SunSpec Model 124).", "storage")
 	c.storMaxChargePower = reg("storage_max_charge_power_watts", "[modbus] Reference maximum storage charge power (WChaMax) in Watts (SunSpec Model 124).", "storage")
 	c.storChargeRateLimit = reg("storage_charge_rate_limit_ratio", "[modbus] SunSpec Model 124 charge rate limit fraction (InWRte / 100).", "storage")
 	c.storDischargeRateLimit = reg("storage_discharge_rate_limit_ratio", "[modbus] SunSpec Model 124 discharge rate limit fraction (OutWRte / 100).", "storage")
@@ -342,6 +353,17 @@ func New(opts Options) *Collector {
 	c.storDischargePowerLim = reg("storage_power_discharge_limit_watts", "[internal_api] Dynamic BMS maximum discharge power limit in Watts.", "storage")
 	c.storStatusBitmask = reg("storage_status_bitmask", "[internal_api] Battery/BMS internal status bitmask.", "storage", "subsystem")
 	c.storWarningCode = reg("storage_warning_code", "[internal_api] Battery BMS warning code.", "storage")
+	c.storMaxSoCLimitRatio = reg("storage_max_soc_limit_ratio", "[internal_api] Configured maximum battery charge state-of-charge limit ratio (0 to 1, BAT_M0_SOC_MAX).", "storage")
+	c.storMinSoCLimitRatio = reg("storage_min_soc_limit_ratio", "[internal_api] Configured minimum battery state-of-charge limit ratio (0 to 1, BAT_M0_SOC_MIN).", "storage")
+	c.storBackupReserveRatio = reg("storage_backup_reserve_ratio", "[internal_api] Configured emergency backup power reserved state-of-charge ratio (0 to 1, HYB_BACKUP_RESERVED).", "storage")
+	c.storBackupCritSoCRatio = reg("storage_backup_critical_soc_ratio", "[internal_api] Configured critical state-of-charge floor during backup operation (0 to 1, HYB_BACKUP_CRITICALSOC).", "storage")
+	c.storSoCModeInfo = reg("storage_soc_mode_info", "[internal_api] Configured battery SoC limit mode metadata (manual or auto, BAT_M0_SOC_MODE).", "storage", "mode")
+	c.storCalibrationEnabled = reg("storage_calibration_enabled", "[internal_api] Whether battery calibration mode is enabled (1=enabled, 0=disabled, BAT_CALIBRATION).", "storage")
+	c.storServiceModeEnabled = reg("storage_service_mode_enabled", "[internal_api] Whether battery service mode is enabled (1=enabled, 0=disabled, BAT_SERVICE_ON).", "storage")
+	c.storCfgGridChargingEna = reg("storage_config_grid_charging_enabled", "[internal_api] WebUI configured allow-charging-from-public-grid toggle (1=enabled, 0=disabled, HYB_EVU_CHARGEFROMGRID).", "storage")
+	c.storCfgACChargingEna = reg("storage_config_ac_charging_enabled", "[internal_api] WebUI configured allow-charging-from-AC-generators toggle (1=enabled, 0=disabled, HYB_BM_CHARGEFROMAC).", "storage")
+	c.storSupportSoCActive = reg("storage_support_soc_active", "[internal_api] Whether Fronius Support-SoC feature is active (1=active, 0=inactive, supportSocActive).", "storage")
+	c.storSupportSoCRatio = reg("storage_support_soc_ratio", "[internal_api] Configured Fronius Support-SoC target ratio (0 to 1, supportSoc).", "storage")
 
 	// Smart Meter
 	c.meterInfo = reg("meter_info", "[modbus; fallback: solar_api] Smart Meter hardware metadata.", "meter", "manufacturer", "model", "version", "serial")
@@ -451,6 +473,7 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 		invIsoEmitted:         make(map[string]bool),
 		invCabinetTempEmitted: make(map[string]bool),
 		storSoCEmitted:        make(map[string]bool),
+		storMinReserveEmitted: make(map[string]bool),
 		storVoltEmitted:       make(map[string]bool),
 		modbusMeterIDs:        make(map[string]bool),
 		modbusInverterIDs:     make(map[string]bool),
@@ -515,6 +538,7 @@ type scrapeState struct {
 	invIsoEmitted         map[string]bool
 	invCabinetTempEmitted map[string]bool
 	storSoCEmitted        map[string]bool
+	storMinReserveEmitted map[string]bool
 	storVoltEmitted       map[string]bool
 	modbusMeterIDs        map[string]bool
 }
@@ -641,7 +665,10 @@ func (c *Collector) emitModbusInverter(ch chan<- prometheus.Metric, inv *modbusc
 			state.storSoCEmitted[storID] = true
 		}
 		emitUint16(ch, c.storChargeStatus, st.ChargeStatus, storID)
-		emitGauge(ch, c.storMinReserveRatio, st.MinReserveRatio, storID)
+		if st.MinReserveRatio != nil {
+			emitGauge(ch, c.storMinReserveRatio, st.MinReserveRatio, storID)
+			state.storMinReserveEmitted[storID] = true
+		}
 		emitGauge(ch, c.storMaxChargePower, st.MaxChargePowerW, storID)
 		emitGauge(ch, c.storChargeRateLimit, st.ChargeRateRatio, storID)
 		emitGauge(ch, c.storDischargeRateLimit, st.DischargeRateRatio, storID)
@@ -923,6 +950,27 @@ func (c *Collector) emitInternalAPI(ch chan<- prometheus.Metric, snap *solarapi.
 
 	if snap.EventsOK {
 		c.emitInternalEvents(ch, snap.Events)
+	}
+
+	if cfg := snap.BatteryConfig; cfg != nil {
+		storID := "0"
+		emitGauge(ch, c.storMaxSoCLimitRatio, cfg.SoCMaxRatio, storID)
+		emitGauge(ch, c.storMinSoCLimitRatio, cfg.SoCMinRatio, storID)
+		if !state.storMinReserveEmitted[storID] && cfg.SoCMinRatio != nil {
+			emitGauge(ch, c.storMinReserveRatio, cfg.SoCMinRatio, storID)
+			state.storMinReserveEmitted[storID] = true
+		}
+		emitGauge(ch, c.storBackupReserveRatio, cfg.BackupReservedRatio, storID)
+		emitGauge(ch, c.storBackupCritSoCRatio, cfg.BackupCriticalSoCRatio, storID)
+		if cfg.SoCMode != "" {
+			ch <- prometheus.MustNewConstMetric(c.storSoCModeInfo, prometheus.GaugeValue, 1, storID, cfg.SoCMode)
+		}
+		emitBool(ch, c.storCalibrationEnabled, cfg.CalibrationEnabled, storID)
+		emitBool(ch, c.storServiceModeEnabled, cfg.ServiceModeEnabled, storID)
+		emitBool(ch, c.storCfgGridChargingEna, cfg.ChargeFromGridEnabled, storID)
+		emitBool(ch, c.storCfgACChargingEna, cfg.ChargeFromACEnabled, storID)
+		emitBool(ch, c.storSupportSoCActive, cfg.SupportSoCActive, storID)
+		emitGauge(ch, c.storSupportSoCRatio, cfg.SupportSoCRatio, storID)
 	}
 }
 

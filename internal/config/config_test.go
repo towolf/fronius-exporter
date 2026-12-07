@@ -36,8 +36,11 @@ func TestParseEnvAndCLIOverride(t *testing.T) {
 		"FRONIUS_MODBUS_METER_UNIT_IDS": "",
 		"FRONIUS_LOG_LEVEL":            "debug",
 		"FRONIUS_SCRAPE_TIMEOUT":       "15s",
-		"FRONIUS_INTERNAL_API_ENABLED": "true",
-		"FRONIUS_SOLAR_API_HEADERS":    "X-Custom=foo, Authorization=Basic abc",
+		"FRONIUS_INTERNAL_API_ENABLED":          "true",
+		"FRONIUS_AUTH_USER":                     "technician",
+		"FRONIUS_AUTH_PASSWORD":                 "secret-pw",
+		"FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL": "2m",
+		"FRONIUS_SOLAR_API_HEADERS":             "X-Custom=foo, Authorization=Basic abc",
 	}
 	cfg, err := Parse([]string{"--log.level", "warn"}, mapLookup(env), &bytes.Buffer{})
 	if err != nil {
@@ -57,6 +60,15 @@ func TestParseEnvAndCLIOverride(t *testing.T) {
 	}
 	if !cfg.InternalAPI.Enabled {
 		t.Error("expected InternalAPI.Enabled = true")
+	}
+	if cfg.InternalAPI.AuthUser != "technician" {
+		t.Errorf("AuthUser = %q, want technician", cfg.InternalAPI.AuthUser)
+	}
+	if cfg.InternalAPI.AuthPassword != "secret-pw" {
+		t.Errorf("AuthPassword = %q, want secret-pw", cfg.InternalAPI.AuthPassword)
+	}
+	if cfg.InternalAPI.ConfigCacheTTL != 2*time.Minute {
+		t.Errorf("ConfigCacheTTL = %v, want 2m", cfg.InternalAPI.ConfigCacheTTL)
 	}
 	if got := cfg.SolarAPI.Headers.Get("X-Custom"); got != "foo" {
 		t.Errorf("header X-Custom = %q, want foo", got)

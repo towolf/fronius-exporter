@@ -243,6 +243,20 @@ func sampleInternalSnapshot() *solarapi.InternalSnapshot {
 				SurplusPowerAvailable:   ptrF(0),
 			},
 		},
+		BatteryConfig: &solarapi.InternalBatteryConfig{
+			SoCMaxRatio:            ptrF(0.97),
+			SoCMinRatio:            ptrF(0.25),
+			SoCMode:                "manual",
+			BackupReservedRatio:    ptrF(0.07),
+			BackupCriticalSoCRatio: ptrF(0.07),
+			CalibrationEnabled:     ptrB(false),
+			ServiceModeEnabled:     ptrB(false),
+			ChargeFromGridEnabled:  ptrB(false),
+			ChargeFromACEnabled:    ptrB(false),
+			SupportSoCActive:       ptrB(false),
+			SupportSoCRatio:        ptrF(0.70),
+			SupportSoCMode:         "auto",
+		},
 	}
 }
 
@@ -579,5 +593,61 @@ func TestInternalEventsSimultaneousAndTransitions(t *testing.T) {
 	}
 	if v, ok := findMetricValue(t, f2, "fronius_event_last_timestamp_seconds", l1240); !ok || v != 1796639200 {
 		t.Errorf("scrape 2 1240 last ts = %v (ok=%v), want 1796639200", v, ok)
+	}
+}
+
+func TestInternalBatteryConfigMetricsAndFallback(t *testing.T) {
+	// 1. Hybrid mode: Modbus owns storage_min_reserve_ratio (0.07 in sampleModbusSnapshot),
+	// while battery config emits storage_max_soc_limit_ratio (0.97), storage_min_soc_limit_ratio (0.25), etc.
+	col := New(Options{
+		Modbus:         &fakeModbus{snap: sampleModbusSnapshot()},
+		SolarAPI:       &fakeSolar{snap: sampleSolarSnapshot(), internal: sampleInternalSnapshot()},
+		EnableSolarAPI: true,
+		EnableInternal: true,
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather failed: %v", err)
+	}
+
+	s0 := map[string]string{"storage": "0"}
+	checks := map[string]float64{
+		"fronius_storage_max_soc_limit_ratio":          0.97,
+		"fronius_storage_min_soc_limit_ratio":          0.25,
+		"fronius_storage_min_reserve_ratio":            0.07, // Modbus wins in hybrid mode
+		"fronius_storage_backup_reserve_ratio":         0.07,
+		"fronius_storage_backup_critical_soc_ratio":    0.07,
+		"fronius_storage_calibration_enabled":          0,
+		"fronius_storage_service_mode_enabled":         0,
+		"fronius_storage_config_grid_charging_enabled": 0,
+		"fronius_storage_config_ac_charging_enabled":   0,
+		"fronius_storage_support_soc_active":           0,
+		"fronius_storage_support_soc_ratio":            0.70,
+	}
+	for metric, want := range checks {
+		if v, ok := findMetricValue(t, families, metric, s0); !ok || v != want {
+			t.Errorf("%s = %v (ok=%v), want %v", metric, v, ok, want)
+		}
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_soc_mode_info", map[string]string{"storage": "0", "mode": "manual"}); !ok || v != 1 {
+		t.Errorf("fronius_storage_soc_mode_info = %v (ok=%v), want 1", v, ok)
+	}
+
+	// 2. Without Modbus: storage_min_reserve_ratio falls back to battery config SoCMinRatio (0.25).
+	colNoModbus := New(Options{
+		SolarAPI:       &fakeSolar{snap: sampleSolarSnapshot(), internal: sampleInternalSnapshot()},
+		EnableSolarAPI: true,
+		EnableInternal: true,
+	})
+	reg2 := prometheus.NewRegistry()
+	reg2.MustRegister(colNoModbus)
+	f2, err := reg2.Gather()
+	if err != nil {
+		t.Fatalf("Gather no-modbus failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_storage_min_reserve_ratio", s0); !ok || v != 0.25 {
+		t.Errorf("no-modbus storage_min_reserve_ratio fallback = %v (ok=%v), want 0.25", v, ok)
 	}
 }

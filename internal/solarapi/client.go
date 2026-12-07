@@ -23,6 +23,7 @@ const (
 	pathInverterRealtime = "/solar_api/v1/GetInverterRealtimeData.cgi"
 
 	activeDeviceCacheTTL = 5 * time.Minute
+	defaultConfigCacheTTL = 60 * time.Second
 	maxResponseBytes     = 4 << 20 // 4 MiB safety cap
 )
 
@@ -32,22 +33,31 @@ type Options struct {
 	Timeout            time.Duration
 	FallbackInverterID string
 	Headers            http.Header
+	AuthUser           string
+	AuthPassword       string
+	ConfigCacheTTL     time.Duration
 	HTTPClient         *http.Client
 	Logger             *slog.Logger
 }
 
 // Client queries official Fronius Solar API v1 endpoints (and optionally GEN24 internal endpoints).
 type Client struct {
-	baseURL    string
-	fallbackID string
-	headers    http.Header
-	httpClient *http.Client
-	logger     *slog.Logger
+	baseURL        string
+	fallbackID     string
+	headers        http.Header
+	httpClient     *http.Client
+	logger         *slog.Logger
+	digest         *digestAuth
+	configCacheTTL time.Duration
 
 	devMu       sync.Mutex
 	devInfo     *ActiveDeviceInfo
 	devInfoAt   time.Time
 	devInfoOnce bool
+
+	batCfgMu sync.Mutex
+	batCfg   *InternalBatteryConfig
+	batCfgAt time.Time
 }
 
 // New creates a new Solar API v1 HTTP client.
@@ -71,12 +81,26 @@ func New(opts Options) *Client {
 			hdrs.Add(k, v)
 		}
 	}
+	var da *digestAuth
+	if opts.AuthPassword != "" {
+		user := strings.TrimSpace(opts.AuthUser)
+		if user == "" {
+			user = "customer"
+		}
+		da = newDigestAuth(user, opts.AuthPassword)
+	}
+	cfgTTL := opts.ConfigCacheTTL
+	if cfgTTL <= 0 {
+		cfgTTL = defaultConfigCacheTTL
+	}
 	return &Client{
-		baseURL:    strings.TrimRight(opts.BaseURL, "/"),
-		fallbackID: opts.FallbackInverterID,
-		headers:    hdrs,
-		httpClient: hc,
-		logger:     opts.Logger,
+		baseURL:        strings.TrimRight(opts.BaseURL, "/"),
+		fallbackID:     opts.FallbackInverterID,
+		headers:        hdrs,
+		httpClient:     hc,
+		logger:         opts.Logger,
+		digest:         da,
+		configCacheTTL: cfgTTL,
 	}
 }
 
@@ -276,26 +300,83 @@ func getJSON[T any](ctx context.Context, c *Client, path string) (T, error) {
 }
 
 func (c *Client) doGet(ctx context.Context, path string) ([]byte, int, error) {
+	body, statusCode, _, err := c.doGetRaw(ctx, path, "")
+	return body, statusCode, err
+}
+
+func (c *Client) doGetRaw(ctx context.Context, path, authHeader string) ([]byte, int, http.Header, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
-		return nil, 0, fmt.Errorf("build request %s: %w", path, err)
+		return nil, 0, nil, fmt.Errorf("build request %s: %w", path, err)
 	}
 	for k, vals := range c.headers {
 		for _, v := range vals {
 			req.Header.Add(k, v)
 		}
 	}
+	if authHeader != "" {
+		req.Header.Set("Authorization", authHeader)
+	}
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, 0, fmt.Errorf("GET %s: %w", path, err)
+		return nil, 0, nil, fmt.Errorf("GET %s: %w", path, err)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
-		return nil, resp.StatusCode, fmt.Errorf("read body %s: %w", path, err)
+		return nil, resp.StatusCode, resp.Header, fmt.Errorf("read body %s: %w", path, err)
 	}
-	return body, resp.StatusCode, nil
+	return body, resp.StatusCode, resp.Header, nil
+}
+
+// doGetDigest performs an HTTP GET with GEN24 SHA-256 Digest authentication,
+// reusing the cached nonce when possible and performing a single challenge-response
+// retry on HTTP 401 (checking X-WWW-Authenticate first, then WWW-Authenticate).
+func (c *Client) doGetDigest(ctx context.Context, path string) ([]byte, int, error) {
+	if c.digest == nil {
+		return c.doGet(ctx, path)
+	}
+
+	reqURI := path
+	if u, err := url.Parse(c.baseURL + path); err == nil {
+		reqURI = u.RequestURI()
+	}
+
+	authHdr, hasCached := c.digest.cachedHeader(http.MethodGet, reqURI)
+	body, statusCode, respHdr, err := c.doGetRaw(ctx, path, authHdr)
+	if err != nil {
+		return nil, statusCode, err
+	}
+	if statusCode != http.StatusUnauthorized {
+		return body, statusCode, nil
+	}
+
+	challenge := respHdr.Get("X-WWW-Authenticate")
+	if challenge == "" {
+		challenge = respHdr.Get("WWW-Authenticate")
+	}
+	if challenge == "" {
+		if hasCached {
+			c.digest.clear()
+		}
+		return body, statusCode, nil
+	}
+
+	authHdr, err = c.digest.updateChallenge(challenge, http.MethodGet, reqURI)
+	if err != nil {
+		c.digest.clear()
+		return body, statusCode, fmt.Errorf("parse digest challenge for %s: %w", path, err)
+	}
+
+	body, statusCode, _, err = c.doGetRaw(ctx, path, authHdr)
+	if err != nil {
+		return nil, statusCode, err
+	}
+	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
+		c.digest.clear()
+	}
+	return body, statusCode, nil
 }
 
 func sortedKeys[V any](m map[string]V) []string {

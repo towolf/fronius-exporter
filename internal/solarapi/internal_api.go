@@ -9,12 +9,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
-	pathInternalReadable = "/components/readable"
-	pathInternalEvents   = "/api/status/events"
-	sentinelEventID      = uint64(4294967295) // 0xFFFFFFFF internal marker (e.g. BYD3 viewer=3)
+	pathInternalReadable      = "/components/readable"
+	pathInternalEvents        = "/api/status/events"
+	pathInternalBatteryConfig = "/api/config/batteries"
+	sentinelEventID           = uint64(4294967295) // 0xFFFFFFFF internal marker (e.g. BYD3 viewer=3)
 )
 
 // ErrInternalAPIUnauthorized is returned when GEN24 firmware requires authentication
@@ -89,14 +91,32 @@ func (e InternalEvent) IsActive() bool {
 	return e.ActiveUntil == nil || *e.ActiveUntil == 0
 }
 
+// InternalBatteryConfig holds configured battery limits and operating flags from
+// GEN24's authenticated /api/config/batteries endpoint.
+type InternalBatteryConfig struct {
+	SoCMaxRatio            *float64 // BAT_M0_SOC_MAX / 100 (0..1)
+	SoCMinRatio            *float64 // BAT_M0_SOC_MIN / 100 (0..1)
+	SoCMode                string   // BAT_M0_SOC_MODE ("auto" | "manual")
+	BackupReservedRatio    *float64 // HYB_BACKUP_RESERVED / 100 (0..1)
+	BackupCriticalSoCRatio *float64 // HYB_BACKUP_CRITICALSOC / 100 (0..1)
+	CalibrationEnabled     *bool    // BAT_CALIBRATION
+	ServiceModeEnabled     *bool    // BAT_SERVICE_ON
+	ChargeFromGridEnabled  *bool    // HYB_EVU_CHARGEFROMGRID
+	ChargeFromACEnabled    *bool    // HYB_BM_CHARGEFROMAC
+	SupportSoCActive       *bool    // supportSocActive
+	SupportSoCRatio        *float64 // supportSoc / 100 (0..1)
+	SupportSoCMode         string   // supportSocMode ("auto" | "manual")
+}
+
 // InternalSnapshot aggregates optional opt-in GEN24 internal endpoint results.
 type InternalSnapshot struct {
-	BMS      []InternalBMSData
-	Cache    []InternalCacheData
-	Meters   []InternalMeterData
-	Events   []InternalEvent
-	EventsOK bool
-	Errors   map[string]error
+	BMS           []InternalBMSData
+	Cache         []InternalCacheData
+	Meters        []InternalMeterData
+	Events        []InternalEvent
+	EventsOK      bool
+	BatteryConfig *InternalBatteryConfig
+	Errors        map[string]error
 }
 
 // AnySuccess returns true if at least one internal component returned usable data.
@@ -104,7 +124,7 @@ func (s *InternalSnapshot) AnySuccess() bool {
 	if s == nil {
 		return false
 	}
-	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0 || s.EventsOK
+	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0 || s.EventsOK || s.BatteryConfig != nil
 }
 
 type internalComponentEntry struct {
@@ -112,20 +132,23 @@ type internalComponentEntry struct {
 	Channels   map[string]float64 `json:"channels"`
 }
 
-// ScrapeInternal fetches the opt-in GEN24 internal endpoints /components/readable and
-// /api/status/events concurrently, dynamically classifying BYD BMS, Fronius Inverter,
-// Smart Meter, and multi-condition service event entries.
+// ScrapeInternal fetches the opt-in GEN24 internal endpoints /components/readable,
+// /api/status/events, and (when auth credentials are configured) /api/config/batteries
+// concurrently, dynamically classifying BYD BMS, Fronius Inverter, Smart Meter,
+// service events, and battery configuration entries.
 func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 	snap := &InternalSnapshot{
 		Errors: make(map[string]error),
 	}
 
 	var (
-		entries   map[string]internalComponentEntry
-		compErr   error
-		events    []InternalEvent
-		eventsErr error
-		wg        sync.WaitGroup
+		entries    map[string]internalComponentEntry
+		compErr    error
+		events     []InternalEvent
+		eventsErr  error
+		batCfg     *InternalBatteryConfig
+		batCfgErr  error
+		wg         sync.WaitGroup
 	)
 
 	wg.Add(2)
@@ -137,6 +160,13 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 		defer wg.Done()
 		events, eventsErr = c.fetchInternalEvents(ctx, pathInternalEvents)
 	}()
+	if c.digest != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			batCfg, batCfgErr = c.getInternalBatteryConfig(ctx)
+		}()
+	}
 	wg.Wait()
 
 	if compErr != nil {
@@ -170,7 +200,95 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 		snap.EventsOK = true
 	}
 
+	if c.digest != nil {
+		if batCfgErr != nil {
+			snap.Errors["internal_battery_config"] = batCfgErr
+			c.logger.Warn("Internal battery config API scrape failed", "path", pathInternalBatteryConfig, "err", batCfgErr)
+		} else if batCfg != nil {
+			snap.BatteryConfig = batCfg
+		}
+	}
+
 	return snap
+}
+
+type rawInternalBatteryConfig struct {
+	SoCMaxPct             *float64 `json:"BAT_M0_SOC_MAX"`
+	SoCMinPct             *float64 `json:"BAT_M0_SOC_MIN"`
+	SoCMode               string   `json:"BAT_M0_SOC_MODE"`
+	BackupReservedPct     *float64 `json:"HYB_BACKUP_RESERVED"`
+	BackupCriticalSoCPct  *float64 `json:"HYB_BACKUP_CRITICALSOC"`
+	Calibration           *bool    `json:"BAT_CALIBRATION"`
+	ServiceOn             *bool    `json:"BAT_SERVICE_ON"`
+	ChargeFromGrid        *bool    `json:"HYB_EVU_CHARGEFROMGRID"`
+	ChargeFromAC          *bool    `json:"HYB_BM_CHARGEFROMAC"`
+	SupportSoCActive      *bool    `json:"supportSocActive"`
+	SupportSoCPct         *float64 `json:"supportSoc"`
+	SupportSoCMode        string   `json:"supportSocMode"`
+}
+
+func (c *Client) getInternalBatteryConfig(ctx context.Context) (*InternalBatteryConfig, error) {
+	c.batCfgMu.Lock()
+	if c.batCfg != nil && time.Since(c.batCfgAt) < c.configCacheTTL {
+		cached := *c.batCfg
+		c.batCfgMu.Unlock()
+		return &cached, nil
+	}
+	c.batCfgMu.Unlock()
+
+	cfg, err := c.fetchInternalBatteryConfig(ctx, pathInternalBatteryConfig)
+	if err != nil {
+		return nil, err
+	}
+
+	c.batCfgMu.Lock()
+	c.batCfg = cfg
+	c.batCfgAt = time.Now()
+	c.batCfgMu.Unlock()
+
+	copyCfg := *cfg
+	return &copyCfg, nil
+}
+
+func (c *Client) fetchInternalBatteryConfig(ctx context.Context, path string) (*InternalBatteryConfig, error) {
+	body, statusCode, err := c.doGetDigest(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
+		return nil, fmt.Errorf("%s: %w", path, ErrInternalAPIUnauthorized)
+	}
+	if statusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", path, statusCode)
+	}
+
+	var raw rawInternalBatteryConfig
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+
+	pctToRatio := func(p *float64) *float64 {
+		if p == nil {
+			return nil
+		}
+		v := *p / 100.0
+		return &v
+	}
+
+	return &InternalBatteryConfig{
+		SoCMaxRatio:            pctToRatio(raw.SoCMaxPct),
+		SoCMinRatio:            pctToRatio(raw.SoCMinPct),
+		SoCMode:                strings.TrimSpace(raw.SoCMode),
+		BackupReservedRatio:    pctToRatio(raw.BackupReservedPct),
+		BackupCriticalSoCRatio: pctToRatio(raw.BackupCriticalSoCPct),
+		CalibrationEnabled:     raw.Calibration,
+		ServiceModeEnabled:     raw.ServiceOn,
+		ChargeFromGridEnabled:  raw.ChargeFromGrid,
+		ChargeFromACEnabled:    raw.ChargeFromAC,
+		SupportSoCActive:       raw.SupportSoCActive,
+		SupportSoCRatio:        pctToRatio(raw.SupportSoCPct),
+		SupportSoCMode:         strings.TrimSpace(raw.SupportSoCMode),
+	}, nil
 }
 
 type rawInternalEvent struct {
