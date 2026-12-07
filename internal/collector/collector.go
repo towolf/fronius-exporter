@@ -286,7 +286,7 @@ func New(opts Options) *Collector {
 	c.sitePowerBattery = reg("site_power_battery_watts", "[solar_api] Site battery power in Watts (positive = discharging, negative = charging).")
 	c.sitePowerLoad = reg("site_power_load_watts", "[solar_api] Calculated site household load power in Watts (Fronius sign convention: negative = consuming).")
 	c.sitePowerLoadPhase = reg("site_power_load_phase_watts", "[internal_api; fallback: modbus/solar_api] Calculated site household active load power per phase in Watts (positive = consuming).", "phase")
-	c.sitePowerFlow = reg("site_power_flow_watts", "[solar_api] Non-negative AC-congruent site power flow breakdown in Watts by flow direction (consumed, from_battery, to_battery, to_grid, from_grid).", "flow")
+	c.sitePowerFlow = reg("site_power_flow_watts", "[solar_api] Non-negative AC-congruent site power flow breakdown in Watts by flow direction (pv, load, consumed, from_battery, to_battery, to_grid, from_grid).", "flow")
 	c.siteAutonomyRatio = reg("site_autonomy_ratio", "[solar_api] Relative site energy autonomy ratio (0 to 1).")
 	c.siteSelfConsumpRatio = reg("site_self_consumption_ratio", "[solar_api] Relative site PV self-consumption ratio (0 to 1).")
 	c.siteBackupMode = reg("site_backup_mode", "[solar_api] Whether the inverter is currently operating in off-grid backup mode (1=active, 0=inactive).")
@@ -1248,8 +1248,8 @@ func hasAllPhases(m map[string]float64, phases []string) bool {
 }
 
 // emitSitePowerFlows emits non-negative, AC-congruent site power flow breakdown series
-// (consumed, from_battery, to_battery, to_grid, from_grid) so stacked energy-balance charts
-// in Grafana and the TV screensaver can query clean single-metric selectors without complex PromQL.
+// (pv, load, consumed, from_battery, to_battery, to_grid, from_grid) so stacked energy-balance
+// charts in Grafana and the TV screensaver can query clean single-metric selectors without complex PromQL.
 func (c *Collector) emitSitePowerFlows(ch chan<- prometheus.Metric, s solarapi.PowerFlowSite) {
 	if s.PowerPV == nil && s.PowerGrid == nil && s.PowerAkku == nil && s.PowerLoad == nil {
 		return
@@ -1279,6 +1279,8 @@ func (c *Collector) emitSitePowerFlows(ch chan<- prometheus.Metric, s solarapi.P
 		fromBattery = math.Min(batDischargeDC, math.Max(0, load-gridImport-consumed))
 	}
 
+	emitGauge(ch, c.sitePowerFlow, &pv, "pv")
+	emitGauge(ch, c.sitePowerFlow, &load, "load")
 	emitGauge(ch, c.sitePowerFlow, &consumed, "consumed")
 	emitGauge(ch, c.sitePowerFlow, &fromBattery, "from_battery")
 	emitGauge(ch, c.sitePowerFlow, &batCharge, "to_battery")

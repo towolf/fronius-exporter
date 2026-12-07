@@ -799,6 +799,8 @@ func TestSitePowerFlowBreakdown(t *testing.T) {
 				t.Fatalf("Gather failed: %v", err)
 			}
 			want := map[string]float64{
+				"pv":           tc.pv,
+				"load":         -tc.load,
 				"consumed":     tc.wantConsumed,
 				"from_battery": tc.wantFromBat,
 				"to_battery":   tc.wantToBat,
