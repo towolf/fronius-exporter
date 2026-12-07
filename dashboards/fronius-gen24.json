@@ -992,7 +992,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - clamp_min(fronius_site_power_battery_watts, 0), 0) * (fronius_site_power_pv_watts > bool 0)",
+          "expr": "fronius_site_power_flow_watts{flow=\"consumed\"}",
           "legendFormat": "consumed",
           "refId": "A"
         },
@@ -1001,16 +1001,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - (clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - clamp_min(fronius_site_power_battery_watts, 0), 0) * (fronius_site_power_pv_watts > bool 0)), 0) * (fronius_site_power_battery_watts > bool 0)",
-          "legendFormat": "from battery",
-          "refId": "G"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "clamp_min(-fronius_site_power_battery_watts, 0)",
+          "expr": "fronius_site_power_flow_watts{flow=\"from_battery\"}",
           "legendFormat": "to battery",
           "refId": "B"
         },
@@ -1019,7 +1010,16 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "clamp_min(-fronius_site_power_grid_watts, 0)",
+          "expr": "fronius_site_power_flow_watts{flow=\"to_battery\"}",
+          "legendFormat": "from battery",
+          "refId": "G"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "fronius_site_power_flow_watts{flow=\"to_grid\"}",
           "legendFormat": "to grid",
           "refId": "C"
         },
@@ -7788,6 +7788,6 @@
   "timezone": "browser",
   "title": "Fronius GEN24 & BYD HVS+",
   "uid": "fronius-gen24",
-  "version": 81,
+  "version": 83,
   "weekStart": ""
 }

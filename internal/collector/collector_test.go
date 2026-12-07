@@ -717,3 +717,99 @@ func TestInternalBatteryConfigMetricsAndFallback(t *testing.T) {
 		t.Errorf("inverter standby = %v (ok=%v), want 0", v, ok)
 	}
 }
+
+func TestSitePowerFlowBreakdown(t *testing.T) {
+	cases := []struct {
+		name                                                    string
+		pv, grid, akku, load                                    float64
+		wantConsumed, wantFromBat, wantToBat, wantToGrid, wantFromGrid float64
+	}{
+		{
+			name:         "sunny surplus with inverter DC-AC loss",
+			pv:           5000,
+			grid:         -1800, // exporting 1800 W
+			akku:         -2000, // charging 2000 W
+			load:         -1155, // AC load 1155 W (45 W inverter loss)
+			wantConsumed: 1155,  // AC-congruent with load!
+			wantFromBat:  0,
+			wantToBat:    2000,
+			wantToGrid:   1800,
+			wantFromGrid: 0,
+		},
+		{
+			name:         "cloudy PV plus battery discharge",
+			pv:           300,
+			grid:         0,
+			akku:         400,  // discharging 400 W DC
+			load:         -655, // AC load 655 W (45 W loss)
+			wantConsumed: 255,
+			wantFromBat:  400, // consumed + from_battery == 655 == load
+			wantToBat:    0,
+			wantToGrid:   0,
+			wantFromGrid: 0,
+		},
+		{
+			name:         "night battery only with DC-AC loss",
+			pv:           0,
+			grid:         0,
+			akku:         500,  // discharging 500 W DC
+			load:         -460, // AC load 460 W (40 W loss)
+			wantConsumed: 0,
+			wantFromBat:  460, // AC-congruent with load!
+			wantToBat:    0,
+			wantToGrid:   0,
+			wantFromGrid: 0,
+		},
+		{
+			name:         "night heavy load battery plus grid import",
+			pv:           0,
+			grid:         1500,  // importing 1500 W
+			akku:         5000,  // discharging 5000 W DC
+			load:         -6400, // AC load 6400 W
+			wantConsumed: 0,
+			wantFromBat:  4900, // 4900 + 1500 == 6400 == load
+			wantToBat:    0,
+			wantToGrid:   0,
+			wantFromGrid: 1500,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			snap := &solarapi.Snapshot{
+				PowerFlow: &solarapi.PowerFlowData{
+					Site: solarapi.PowerFlowSite{
+						Mode:          "bidirectional",
+						MeterLocation: "grid",
+						PowerPV:       ptrF(tc.pv),
+						PowerGrid:     ptrF(tc.grid),
+						PowerAkku:     ptrF(tc.akku),
+						PowerLoad:     ptrF(tc.load),
+					},
+				},
+			}
+			col := New(Options{
+				SolarAPI:       &fakeSolar{snap: snap},
+				EnableSolarAPI: true,
+			})
+			reg := prometheus.NewRegistry()
+			reg.MustRegister(col)
+			families, err := reg.Gather()
+			if err != nil {
+				t.Fatalf("Gather failed: %v", err)
+			}
+			want := map[string]float64{
+				"consumed":     tc.wantConsumed,
+				"from_battery": tc.wantFromBat,
+				"to_battery":   tc.wantToBat,
+				"to_grid":      tc.wantToGrid,
+				"from_grid":    tc.wantFromGrid,
+			}
+			for flow, w := range want {
+				if v, ok := findMetricValue(t, families, "fronius_site_power_flow_watts", map[string]string{"flow": flow}); !ok || v != w {
+					t.Errorf("flow=%s got %v (ok=%v), want %v", flow, v, ok, w)
+				}
+			}
+		})
+	}
+}
