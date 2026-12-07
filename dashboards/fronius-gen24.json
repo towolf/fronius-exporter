@@ -3839,7 +3839,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "(fronius_event_active == 1) or ((increase(fronius_event_occurrences_total[1m]) > 0) * 0 + 2) or (fronius_event_active * 0) > 0",
+          "expr": "max by (code, label) (((fronius_event_active == 1) * 1) or ((increase(fronius_event_occurrences_total[1m]) > 0) * 0 + 2) or (fronius_event_active * 0))",
           "legendFormat": "{{label}} | {{code}}",
           "range": true,
           "refId": "A"
@@ -6998,6 +6998,6 @@
   "timezone": "browser",
   "title": "Fronius GEN24 & BYD HVS+",
   "uid": "fronius-gen24",
-  "version": 62,
+  "version": 63,
   "weekStart": ""
 }
