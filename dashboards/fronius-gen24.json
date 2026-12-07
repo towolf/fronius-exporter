@@ -1001,7 +1001,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "fronius_site_power_flow_watts{flow=\"from_battery\"}",
+          "expr": "fronius_site_power_flow_watts{flow=\"to_battery\"}",
           "legendFormat": "to battery",
           "refId": "B"
         },
@@ -1010,7 +1010,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "fronius_site_power_flow_watts{flow=\"to_battery\"}",
+          "expr": "fronius_site_power_flow_watts{flow=\"from_battery\"}",
           "legendFormat": "from battery",
           "refId": "G"
         },
@@ -7788,6 +7788,6 @@
   "timezone": "browser",
   "title": "Fronius GEN24 & BYD HVS+",
   "uid": "fronius-gen24",
-  "version": 83,
+  "version": 84,
   "weekStart": ""
 }
