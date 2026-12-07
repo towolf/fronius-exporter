@@ -633,7 +633,6 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "PV generation, household load (shown positive), grid import (+)/export (\u2212), and battery discharge (+)/charge (\u2212).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -648,8 +647,8 @@
             "barAlignment": 0,
             "barWidthFactor": 0.6,
             "drawStyle": "line",
-            "fillOpacity": 12,
-            "gradientMode": "opacity",
+            "fillOpacity": 0,
+            "gradientMode": "none",
             "hideFrom": {
               "legend": false,
               "tooltip": false,
@@ -673,16 +672,13 @@
               "mode": "off"
             }
           },
+          "min": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": 0
-              },
-              {
-                "color": "red",
-                "value": 80
               }
             ]
           },
@@ -692,14 +688,81 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "PV",
-              "scope": "series"
+              "options": "consumed"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "semi-dark-yellow",
+                  "fixedColor": "dark-yellow",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 80
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "none"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "pv",
+                  "mode": "normal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "to battery"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "dark-green",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 80
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "none"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "pv",
+                  "mode": "normal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "to grid"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#8b929e",
                   "mode": "fixed"
                 }
               },
@@ -708,77 +771,57 @@
                 "value": 100
               },
               {
-                "id": "min"
+                "id": "custom.gradientMode",
+                "value": "none"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "pv",
+                  "mode": "normal"
+                }
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Load",
-              "scope": "series"
+              "options": "Consumption"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
-                  "fixedColor": "light-blue",
+                  "fixedColor": "dark-blue",
                   "mode": "fixed"
                 }
               },
               {
                 "id": "custom.fillOpacity",
-                "value": 8
+                "value": 0
               },
               {
-                "id": "min"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Grid",
-              "scope": "series"
-            },
-            "properties": [
+                "id": "custom.lineWidth",
+                "value": 1
+              },
               {
-                "id": "color",
+                "id": "custom.stacking",
                 "value": {
-                  "fixedColor": "semi-dark-red",
-                  "mode": "fixed"
+                  "group": "A",
+                  "mode": "none"
                 }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 10
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Battery",
+              "options": "SoC",
               "scope": "series"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "green",
-                  "mode": "fixed"
-                }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 16
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "SoC"
             },
             "properties": [
               {
@@ -797,8 +840,50 @@
                 "value": "percentunit"
               },
               {
-                "id": "custom.axisCenteredZero",
-                "value": false
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PV"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#fa64004d",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                }
               }
             ]
           },
@@ -809,10 +894,12 @@
               "options": {
                 "mode": "exclude",
                 "names": [
-                  "PV",
-                  "Load",
-                  "Grid",
-                  "Battery"
+                  "consumed",
+                  "from battery",
+                  "to battery",
+                  "to grid",
+                  "Consumption",
+                  "SoC"
                 ],
                 "prefix": "All except:",
                 "readOnly": true
@@ -828,16 +915,50 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "from battery"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "light-green",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 80
+              },
+              {
+                "id": "custom.gradientMode",
+                "value": "none"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "pv",
+                  "mode": "normal"
+                }
+              }
+            ]
           }
         ]
       },
       "gridPos": {
-        "h": 7,
+        "h": 8,
         "w": 15,
         "x": 0,
         "y": 4
       },
-      "id": 10,
+      "id": 13,
       "options": {
         "legend": {
           "calcs": [
@@ -862,10 +983,17 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "editorMode": "code",
           "expr": "fronius_site_power_pv_watts",
           "legendFormat": "PV",
-          "range": true,
+          "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - clamp_min(fronius_site_power_battery_watts, 0), 0) * (fronius_site_power_pv_watts > bool 0)",
+          "legendFormat": "consumed",
           "refId": "A"
         },
         {
@@ -873,10 +1001,17 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "editorMode": "code",
-          "expr": "-fronius_site_power_load_watts",
-          "legendFormat": "Load",
-          "range": true,
+          "expr": "clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - (clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - clamp_min(fronius_site_power_battery_watts, 0), 0) * (fronius_site_power_pv_watts > bool 0)), 0) * (fronius_site_power_battery_watts > bool 0)",
+          "legendFormat": "from battery",
+          "refId": "G"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "clamp_min(-fronius_site_power_battery_watts, 0)",
+          "legendFormat": "to battery",
           "refId": "B"
         },
         {
@@ -884,10 +1019,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "editorMode": "code",
-          "expr": "fronius_site_power_grid_watts",
-          "legendFormat": "Grid",
-          "range": true,
+          "expr": "clamp_min(-fronius_site_power_grid_watts, 0)",
+          "legendFormat": "to grid",
           "refId": "C"
         },
         {
@@ -895,10 +1028,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "editorMode": "code",
-          "expr": "fronius_site_power_battery_watts",
-          "legendFormat": "Battery",
-          "range": true,
+          "expr": "-fronius_site_power_load_watts",
+          "legendFormat": "Consumption",
           "refId": "D"
         },
         {
@@ -906,14 +1037,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "editorMode": "code",
           "expr": "fronius_storage_soc_ratio",
           "legendFormat": "SoC",
-          "range": true,
           "refId": "E"
         }
       ],
-      "title": "Site Power Flow",
+      "title": "Energy Balance",
       "type": "timeseries"
     },
     {
@@ -945,7 +1074,7 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 7,
+        "h": 8,
         "w": 4,
         "x": 15,
         "y": 4
@@ -1011,7 +1140,7 @@
       "description": "Cumulative energy totals over the active dashboard time window.",
       "fieldConfig": {
         "defaults": {
-          "decimals": 2,
+          "decimals": 1,
           "min": 0,
           "thresholds": {
             "mode": "absolute",
@@ -1107,14 +1236,14 @@
         ]
       },
       "gridPos": {
-        "h": 7,
+        "h": 8,
         "w": 5,
         "x": 19,
         "y": 4
       },
       "id": 11,
       "options": {
-        "displayMode": "gradient",
+        "displayMode": "basic",
         "legend": {
           "calcs": [],
           "displayMode": "list",
@@ -1122,9 +1251,9 @@
           "showLegend": false
         },
         "maxVizHeight": 300,
-        "minVizHeight": 16,
+        "minVizHeight": 0,
         "minVizWidth": 8,
-        "namePlacement": "auto",
+        "namePlacement": "left",
         "orientation": "horizontal",
         "reduceOptions": {
           "calcs": [
@@ -1135,6 +1264,9 @@
         },
         "showUnfilled": true,
         "sizing": "auto",
+        "text": {
+          "titleSize": 12
+        },
         "textMode": "auto",
         "valueMode": "color"
       },
@@ -1195,323 +1327,12 @@
       "type": "bargauge"
     },
     {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "showValues": false,
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": 0
-              }
-            ]
-          },
-          "unit": "watt"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "consumed"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "semi-dark-yellow",
-                  "mode": "fixed"
-                }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 80
-              },
-              {
-                "id": "custom.gradientMode",
-                "value": "none"
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 0
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "group": "pv",
-                  "mode": "normal"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "to battery"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "green",
-                  "mode": "fixed"
-                }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 80
-              },
-              {
-                "id": "custom.gradientMode",
-                "value": "none"
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 0
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "group": "pv",
-                  "mode": "normal"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "to grid"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "#8b929e",
-                  "mode": "fixed"
-                }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 100
-              },
-              {
-                "id": "custom.gradientMode",
-                "value": "none"
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 0
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "group": "pv",
-                  "mode": "normal"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Consumption"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "light-blue",
-                  "mode": "fixed"
-                }
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 1
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "State of Charge"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "purple",
-                  "mode": "fixed"
-                }
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "right"
-              },
-              {
-                "id": "unit",
-                "value": "percentunit"
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "max",
-                "value": 1
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 1
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "gridPos": {
-        "h": 7,
-        "w": 24,
-        "x": 0,
-        "y": 11
-      },
-      "id": 13,
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ],
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true
-        },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "pluginVersion": "13.3.2",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - clamp_min(fronius_site_power_battery_watts, 0), 0) * (fronius_site_power_pv_watts > bool 0)",
-          "legendFormat": "consumed",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "clamp_min(-fronius_site_power_battery_watts, 0)",
-          "legendFormat": "to battery",
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "clamp_min(-fronius_site_power_grid_watts, 0)",
-          "legendFormat": "to grid",
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "-fronius_site_power_load_watts",
-          "legendFormat": "Consumption",
-          "refId": "D"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "fronius_storage_soc_ratio",
-          "legendFormat": "State of Charge",
-          "refId": "E"
-        }
-      ],
-      "title": "Solar.web Energy Balance",
-      "type": "timeseries"
-    },
-    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 12
       },
       "id": 97,
       "title": "Last 30 Days",
@@ -1674,7 +1495,7 @@
         "h": 6,
         "w": 9,
         "x": 0,
-        "y": 19
+        "y": 13
       },
       "id": 71,
       "interval": "1d",
@@ -1844,7 +1665,7 @@
         "h": 6,
         "w": 5,
         "x": 9,
-        "y": 19
+        "y": 13
       },
       "hideTimeOverride": true,
       "id": 72,
@@ -1947,7 +1768,7 @@
         "h": 6,
         "w": 5,
         "x": 14,
-        "y": 19
+        "y": 13
       },
       "hideTimeOverride": true,
       "id": 73,
@@ -2068,7 +1889,7 @@
         "h": 6,
         "w": 5,
         "x": 19,
-        "y": 19
+        "y": 13
       },
       "id": 74,
       "interval": "1d",
@@ -2122,7 +1943,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 19
       },
       "id": 98,
       "title": "Solar Arrays",
@@ -2258,7 +2079,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 26
+        "y": 20
       },
       "id": 21,
       "options": {
@@ -2400,7 +2221,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 20
       },
       "id": 23,
       "options": {
@@ -2536,7 +2357,7 @@
         "h": 7,
         "w": 14,
         "x": 0,
-        "y": 33
+        "y": 27
       },
       "id": 22,
       "options": {
@@ -2616,7 +2437,7 @@
         "h": 7,
         "w": 5,
         "x": 14,
-        "y": 33
+        "y": 27
       },
       "id": 24,
       "options": {
@@ -2735,7 +2556,7 @@
         "h": 7,
         "w": 5,
         "x": 19,
-        "y": 33
+        "y": 27
       },
       "id": 25,
       "options": {
@@ -2816,7 +2637,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 34
       },
       "id": 99,
       "title": "Battery \u2014 BYD HVS+",
@@ -2895,7 +2716,7 @@
         "h": 4,
         "w": 9,
         "x": 0,
-        "y": 41
+        "y": 35
       },
       "id": 33,
       "options": {
@@ -2967,7 +2788,7 @@
         "h": 4,
         "w": 3,
         "x": 9,
-        "y": 41
+        "y": 35
       },
       "id": 34,
       "options": {
@@ -3035,7 +2856,7 @@
         "h": 4,
         "w": 3,
         "x": 12,
-        "y": 41
+        "y": 35
       },
       "id": 35,
       "options": {
@@ -3107,7 +2928,7 @@
         "h": 4,
         "w": 3,
         "x": 15,
-        "y": 41
+        "y": 35
       },
       "id": 60,
       "options": {
@@ -3195,7 +3016,7 @@
         "h": 4,
         "w": 3,
         "x": 18,
-        "y": 41
+        "y": 35
       },
       "id": 39,
       "options": {
@@ -3297,7 +3118,7 @@
         "h": 4,
         "w": 3,
         "x": 21,
-        "y": 41
+        "y": 35
       },
       "id": 36,
       "options": {
@@ -3431,7 +3252,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 45
+        "y": 39
       },
       "id": 94,
       "options": {
@@ -3682,7 +3503,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 45
+        "y": 39
       },
       "id": 31,
       "options": {
@@ -3907,7 +3728,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 54
+        "y": 48
       },
       "id": 32,
       "options": {
@@ -4090,7 +3911,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 54
+        "y": 48
       },
       "id": 93,
       "options": {
@@ -4263,7 +4084,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 54
+        "y": 48
       },
       "id": 38,
       "options": {
@@ -4371,7 +4192,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 62
+        "y": 56
       },
       "id": 100,
       "title": "Service Events & System Health",
@@ -4446,7 +4267,7 @@
         "h": 7,
         "w": 15,
         "x": 0,
-        "y": 63
+        "y": 57
       },
       "id": 64,
       "options": {
@@ -4622,7 +4443,7 @@
         "h": 7,
         "w": 9,
         "x": 15,
-        "y": 63
+        "y": 57
       },
       "id": 69,
       "options": {
@@ -4754,7 +4575,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 70
+        "y": 64
       },
       "id": 65,
       "options": {
@@ -4935,7 +4756,7 @@
         "h": 4,
         "w": 5,
         "x": 6,
-        "y": 70
+        "y": 64
       },
       "id": 66,
       "options": {
@@ -5084,7 +4905,7 @@
         "h": 4,
         "w": 4,
         "x": 11,
-        "y": 70
+        "y": 64
       },
       "id": 86,
       "options": {
@@ -5201,7 +5022,7 @@
         "h": 4,
         "w": 5,
         "x": 15,
-        "y": 70
+        "y": 64
       },
       "id": 67,
       "options": {
@@ -5361,7 +5182,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 70
+        "y": 64
       },
       "id": 61,
       "options": {
@@ -5424,7 +5245,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 74
+        "y": 68
       },
       "id": 101,
       "title": "Grid & 3-Phase Electrical",
@@ -5551,7 +5372,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 75
+        "y": 69
       },
       "id": 41,
       "options": {
@@ -5715,7 +5536,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 75
+        "y": 69
       },
       "id": 45,
       "options": {
@@ -5892,7 +5713,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 83
+        "y": 77
       },
       "id": 43,
       "options": {
@@ -6039,7 +5860,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 83
+        "y": 77
       },
       "id": 42,
       "options": {
@@ -6191,7 +6012,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 91
+        "y": 85
       },
       "id": 96,
       "options": {
@@ -6371,7 +6192,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 91
+        "y": 85
       },
       "id": 44,
       "options": {
@@ -6485,7 +6306,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 99
+        "y": 93
       },
       "id": 46,
       "options": {
@@ -6526,7 +6347,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 106
+        "y": 100
       },
       "id": 102,
       "title": "Inverter Thermal & Efficiency",
@@ -6637,7 +6458,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 107
+        "y": 101
       },
       "id": 51,
       "options": {
@@ -6757,7 +6578,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 107
+        "y": 101
       },
       "id": 52,
       "options": {
@@ -6908,7 +6729,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 114
+        "y": 108
       },
       "id": 58,
       "options": {
@@ -7015,7 +6836,7 @@
         "h": 7,
         "w": 8,
         "x": 12,
-        "y": 114
+        "y": 108
       },
       "id": 59,
       "options": {
@@ -7087,7 +6908,7 @@
         "h": 7,
         "w": 4,
         "x": 20,
-        "y": 114
+        "y": 108
       },
       "id": 53,
       "options": {
@@ -7137,7 +6958,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 121
+        "y": 115
       },
       "id": 103,
       "panels": [
@@ -7168,7 +6989,7 @@
             "h": 3,
             "w": 4,
             "x": 0,
-            "y": 122
+            "y": 116
           },
           "id": 81,
           "options": {
@@ -7230,7 +7051,7 @@
             "h": 3,
             "w": 4,
             "x": 4,
-            "y": 122
+            "y": 116
           },
           "id": 82,
           "options": {
@@ -7292,7 +7113,7 @@
             "h": 3,
             "w": 4,
             "x": 8,
-            "y": 122
+            "y": 116
           },
           "id": 83,
           "options": {
@@ -7364,7 +7185,7 @@
             "h": 7,
             "w": 12,
             "x": 12,
-            "y": 122
+            "y": 116
           },
           "id": 63,
           "options": {
@@ -7457,7 +7278,7 @@
             "h": 4,
             "w": 4,
             "x": 0,
-            "y": 125
+            "y": 119
           },
           "id": 84,
           "options": {
@@ -7519,7 +7340,7 @@
             "h": 4,
             "w": 8,
             "x": 4,
-            "y": 125
+            "y": 119
           },
           "id": 92,
           "options": {
@@ -7635,7 +7456,7 @@
             "h": 6,
             "w": 7,
             "x": 5,
-            "y": 129
+            "y": 123
           },
           "id": 57,
           "options": {
@@ -7716,7 +7537,7 @@
             "h": 3,
             "w": 4,
             "x": 12,
-            "y": 129
+            "y": 123
           },
           "id": 56,
           "options": {
@@ -7783,7 +7604,7 @@
             "h": 13,
             "w": 8,
             "x": 16,
-            "y": 129
+            "y": 123
           },
           "id": 68,
           "options": {
@@ -7874,7 +7695,7 @@
             "h": 3,
             "w": 4,
             "x": 12,
-            "y": 132
+            "y": 126
           },
           "id": 62,
           "options": {
@@ -7967,6 +7788,6 @@
   "timezone": "browser",
   "title": "Fronius GEN24 & BYD HVS+",
   "uid": "fronius-gen24",
-  "version": 77,
+  "version": 81,
   "weekStart": ""
 }
