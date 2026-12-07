@@ -227,6 +227,13 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 			}}
 		}`))
 	})
+	mux.HandleFunc("/api/status/events", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[
+			{"uuid":"u-1","prefix":"GEN24","eventID":1245,"label":"SmartMeterCommunicationError","sourceID":65537,"severity":2,"type":0,"viewer":1,"timestamp":1796619788,"activeUntil":null},
+			{"uuid":"u-2","prefix":"GEN24","eventID":1240,"label":"NoBatteryDetected","sourceID":65536,"severity":2,"type":0,"viewer":1,"timestamp":1796637808,"activeUntil":1796638287},
+			{"uuid":"u-skip","prefix":"BYD3","eventID":4294967295,"label":"","sourceID":253,"severity":3,"type":1,"viewer":3,"timestamp":1796638286,"activeUntil":1796638286}
+		]`))
+	})
 
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -271,6 +278,15 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 	}
 	if snap.Meters[0].MeterLocation != "0" || snap.Meters[0].PowerActivePhaseW["L3"] != 250.0 {
 		t.Errorf("unexpected internal smart meter data: %+v", snap.Meters[0])
+	}
+	if !snap.EventsOK || len(snap.Events) != 2 {
+		t.Fatalf("expected 2 filtered events (sentinel skipped), got ok=%v len=%d (%+v)", snap.EventsOK, len(snap.Events), snap.Events)
+	}
+	if snap.Events[0].Code != "GEN24-1245" || !snap.Events[0].IsActive() {
+		t.Errorf("expected GEN24-1245 active, got %+v", snap.Events[0])
+	}
+	if snap.Events[1].Code != "GEN24-1240" || snap.Events[1].IsActive() {
+		t.Errorf("expected GEN24-1240 inactive, got %+v", snap.Events[1])
 	}
 
 	// Verify HTTP 401 maps to ErrInternalAPIUnauthorized cleanly.

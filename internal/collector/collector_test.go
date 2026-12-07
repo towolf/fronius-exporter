@@ -501,3 +501,83 @@ func TestSitePowerLoadPerPhase(t *testing.T) {
 		}
 	}
 }
+
+func TestInternalEventsSimultaneousAndTransitions(t *testing.T) {
+	end1 := int64(1796638287)
+	end2 := int64(1796639100)
+	endGlitch := int64(1796639201)
+
+	fakeS := &fakeSolar{
+		snap: sampleSolarSnapshot(),
+		internal: &solarapi.InternalSnapshot{
+			EventsOK: true,
+			Events: []solarapi.InternalEvent{
+				{UUID: "e1", Prefix: "GEN24", EventID: 1245, Code: "GEN24-1245", Label: "SmartMeterCommunicationError", SourceID: 65537, Severity: 2, Timestamp: 1796619788, ActiveUntil: nil},
+				{UUID: "e2", Prefix: "GEN24", EventID: 1240, Code: "GEN24-1240", Label: "NoBatteryDetected", SourceID: 65536, Severity: 2, Timestamp: 1796637808, ActiveUntil: nil},
+				{UUID: "e3", Prefix: "GEN24", EventID: 1175, Code: "GEN24-1175", Label: "PowerLow", SourceID: 5, Severity: 2, Timestamp: 1796637000, ActiveUntil: &end1},
+			},
+		},
+	}
+
+	col := New(Options{
+		Modbus:         &fakeModbus{snap: sampleModbusSnapshot()},
+		SolarAPI:       fakeS,
+		EnableSolarAPI: true,
+		EnableInternal: true,
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+
+	// Scrape 1: two simultaneous active conditions (1245 + 1240) and one historical inactive (1175).
+	f1, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather 1 failed: %v", err)
+	}
+	l1245 := map[string]string{"code": "GEN24-1245", "event_id": "1245", "label": "SmartMeterCommunicationError", "source_id": "65537", "severity": "2"}
+	l1240 := map[string]string{"code": "GEN24-1240", "event_id": "1240", "label": "NoBatteryDetected", "source_id": "65536", "severity": "2"}
+	l1175 := map[string]string{"code": "GEN24-1175", "event_id": "1175", "label": "PowerLow", "source_id": "5", "severity": "2"}
+
+	if v, ok := findMetricValue(t, f1, "fronius_events_active_count", nil); !ok || v != 2 {
+		t.Errorf("scrape 1 active count = %v (ok=%v), want 2", v, ok)
+	}
+	if v, ok := findMetricValue(t, f1, "fronius_event_active", l1245); !ok || v != 1 {
+		t.Errorf("scrape 1 1245 active = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, f1, "fronius_event_active", l1240); !ok || v != 1 {
+		t.Errorf("scrape 1 1240 active = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, f1, "fronius_event_active", l1175); !ok || v != 0 {
+		t.Errorf("scrape 1 1175 active = %v (ok=%v), want 0", v, ok)
+	}
+	if v, ok := findMetricValue(t, f1, "fronius_event_occurrences_total", l1240); !ok || v != 1 {
+		t.Errorf("scrape 1 1240 occurrences = %v (ok=%v), want 1", v, ok)
+	}
+
+	// Scrape 2: 1240 resolves AND a brief 1s glitch (new UUID e4) occurs & clears between scrapes.
+	fakeS.internal = &solarapi.InternalSnapshot{
+		EventsOK: true,
+		Events: []solarapi.InternalEvent{
+			{UUID: "e1", Prefix: "GEN24", EventID: 1245, Code: "GEN24-1245", Label: "SmartMeterCommunicationError", SourceID: 65537, Severity: 2, Timestamp: 1796619788, ActiveUntil: nil},
+			{UUID: "e2", Prefix: "GEN24", EventID: 1240, Code: "GEN24-1240", Label: "NoBatteryDetected", SourceID: 65536, Severity: 2, Timestamp: 1796637808, ActiveUntil: &end2},
+			{UUID: "e4", Prefix: "GEN24", EventID: 1240, Code: "GEN24-1240", Label: "NoBatteryDetected", SourceID: 65536, Severity: 2, Timestamp: 1796639200, ActiveUntil: &endGlitch},
+			{UUID: "e3", Prefix: "GEN24", EventID: 1175, Code: "GEN24-1175", Label: "PowerLow", SourceID: 5, Severity: 2, Timestamp: 1796637000, ActiveUntil: &end1},
+		},
+	}
+
+	f2, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather 2 failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_events_active_count", nil); !ok || v != 1 {
+		t.Errorf("scrape 2 active count = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_event_active", l1240); !ok || v != 0 {
+		t.Errorf("scrape 2 1240 active = %v (ok=%v), want 0", v, ok)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_event_occurrences_total", l1240); !ok || v != 2 {
+		t.Errorf("scrape 2 1240 occurrences = %v (ok=%v), want 2 (caught transient glitch)", v, ok)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_event_last_timestamp_seconds", l1240); !ok || v != 1796639200 {
+		t.Errorf("scrape 2 1240 last ts = %v (ok=%v), want 1796639200", v, ok)
+	}
+}

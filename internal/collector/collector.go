@@ -187,11 +187,31 @@ type Collector struct {
 	ohmpilotTemperature    *prometheus.Desc
 	ohmpilotStateCode      *prometheus.Desc
 	ohmpilotErrorCode      *prometheus.Desc
+
+	// GEN24 service events / simultaneous error conditions (internal API /api/status/events)
+	eventActive      *prometheus.Desc
+	eventOccurrences *prometheus.Desc
+	eventLastTS      *prometheus.Desc
+	eventsActiveCnt  *prometheus.Desc
+
+	eventMu          sync.Mutex
+	knownEvents      map[eventKey]struct{}
+	seenEventUUIDs   map[string]struct{}
+	eventOccurrencesMap map[eventKey]float64
+	eventLastTSMap   map[eventKey]int64
 }
 
 type errKey struct {
 	source    string
 	component string
+}
+
+type eventKey struct {
+	code     string
+	eventID  string
+	label    string
+	sourceID string
+	severity string
 }
 
 // New creates a configured Fronius Prometheus Collector.
@@ -207,14 +227,18 @@ func New(opts Options) *Collector {
 	}
 
 	c := &Collector{
-		modbus:         opts.Modbus,
-		solarAPI:       opts.SolarAPI,
-		enableSolarAPI: opts.EnableSolarAPI,
-		enableInternal: opts.EnableInternal,
-		scrapeTimeout:  opts.ScrapeTimeout,
-		invLabelID:     opts.InverterLabelID,
-		logger:         opts.Logger,
-		errCounters:    make(map[errKey]float64),
+		modbus:              opts.Modbus,
+		solarAPI:            opts.SolarAPI,
+		enableSolarAPI:      opts.EnableSolarAPI,
+		enableInternal:      opts.EnableInternal,
+		scrapeTimeout:       opts.ScrapeTimeout,
+		invLabelID:          opts.InverterLabelID,
+		logger:              opts.Logger,
+		errCounters:         make(map[errKey]float64),
+		knownEvents:         make(map[eventKey]struct{}),
+		seenEventUUIDs:      make(map[string]struct{}),
+		eventOccurrencesMap: make(map[eventKey]float64),
+		eventLastTSMap:      make(map[eventKey]int64),
 	}
 
 	reg := func(name, help string, labels ...string) *prometheus.Desc {
@@ -353,6 +377,12 @@ func New(opts Options) *Collector {
 	c.ohmpilotTemperature = reg("ohmpilot_temperature_celsius", "[solar_api] Fronius Ohmpilot temperature sensor reading in degrees Celsius.", "ohmpilot", "channel")
 	c.ohmpilotStateCode = reg("ohmpilot_state_code", "[solar_api] Fronius Ohmpilot operating state code.", "ohmpilot")
 	c.ohmpilotErrorCode = reg("ohmpilot_error_code", "[solar_api] Fronius Ohmpilot error code.", "ohmpilot")
+
+	// GEN24 service events / simultaneous error conditions (/api/status/events)
+	c.eventActive = reg("event_active", "[internal_api] Whether a GEN24 service event / error condition is currently active (1=active, 0=inactive/resolved).", "code", "event_id", "label", "source_id", "severity")
+	c.eventOccurrences = reg("event_occurrences_total", "[internal_api] Monotonic count of distinct service event occurrences observed from GEN24 /api/status/events (catches transient glitches between scrapes).", "code", "event_id", "label", "source_id", "severity")
+	c.eventLastTS = reg("event_last_timestamp_seconds", "[internal_api] Unix timestamp of the most recent occurrence of a GEN24 service event.", "code", "event_id", "label", "source_id", "severity")
+	c.eventsActiveCnt = reg("events_active_count", "[internal_api] Total number of currently active GEN24 service event conditions.")
 
 	return c
 }
@@ -890,6 +920,65 @@ func (c *Collector) emitInternalAPI(ch chan<- prometheus.Metric, snap *solarapi.
 			state.invIsoEmitted[invID] = true
 		}
 	}
+
+	if snap.EventsOK {
+		c.emitInternalEvents(ch, snap.Events)
+	}
+}
+
+func (c *Collector) emitInternalEvents(ch chan<- prometheus.Metric, events []solarapi.InternalEvent) {
+	c.eventMu.Lock()
+	defer c.eventMu.Unlock()
+
+	activeByKey := make(map[eventKey]bool)
+	currentUUIDs := make(map[string]struct{}, len(events))
+
+	for _, ev := range events {
+		k := eventKey{
+			code:     ev.Code,
+			eventID:  strconv.FormatUint(ev.EventID, 10),
+			label:    ev.Label,
+			sourceID: strconv.FormatUint(ev.SourceID, 10),
+			severity: strconv.Itoa(ev.Severity),
+		}
+		c.knownEvents[k] = struct{}{}
+
+		uid := ev.UUID
+		if uid == "" {
+			uid = fmt.Sprintf("%s|%s|%d", k.code, k.sourceID, ev.Timestamp)
+		}
+		currentUUIDs[uid] = struct{}{}
+		if _, seen := c.seenEventUUIDs[uid]; !seen {
+			c.seenEventUUIDs[uid] = struct{}{}
+			c.eventOccurrencesMap[k]++
+		}
+		if ev.Timestamp > c.eventLastTSMap[k] {
+			c.eventLastTSMap[k] = ev.Timestamp
+		}
+		if ev.IsActive() {
+			activeByKey[k] = true
+		}
+	}
+
+	// Keep seenEventUUIDs bounded over long uptimes once old ring-buffer entries roll off.
+	if len(c.seenEventUUIDs) > 2000 {
+		c.seenEventUUIDs = currentUUIDs
+	}
+
+	activeCount := 0.0
+	for k := range c.knownEvents {
+		activeVal := 0.0
+		if activeByKey[k] {
+			activeVal = 1.0
+			activeCount++
+		}
+		ch <- prometheus.MustNewConstMetric(c.eventActive, prometheus.GaugeValue, activeVal, k.code, k.eventID, k.label, k.sourceID, k.severity)
+		ch <- prometheus.MustNewConstMetric(c.eventOccurrences, prometheus.CounterValue, c.eventOccurrencesMap[k], k.code, k.eventID, k.label, k.sourceID, k.severity)
+		if ts := c.eventLastTSMap[k]; ts > 0 {
+			ch <- prometheus.MustNewConstMetric(c.eventLastTS, prometheus.GaugeValue, float64(ts), k.code, k.eventID, k.label, k.sourceID, k.severity)
+		}
+	}
+	ch <- prometheus.MustNewConstMetric(c.eventsActiveCnt, prometheus.GaugeValue, activeCount)
 }
 
 // emitSiteLoadPerPhase computes and emits fronius_site_power_load_phase_watts{phase="L1|L2|L3"}

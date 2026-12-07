@@ -6,11 +6,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 const (
 	pathInternalReadable = "/components/readable"
+	pathInternalEvents   = "/api/status/events"
+	sentinelEventID      = uint64(4294967295) // 0xFFFFFFFF internal marker (e.g. BYD3 viewer=3)
 )
 
 // ErrInternalAPIUnauthorized is returned when GEN24 firmware requires authentication
@@ -65,12 +69,34 @@ type InternalMeterData struct {
 	PowerActivePhaseW map[string]float64 // phase ("L1", "L2", "L3") -> W
 }
 
+// InternalEvent represents a single service message / error condition from GEN24 /api/status/events.
+type InternalEvent struct {
+	UUID        string
+	Prefix      string // e.g. "GEN24", "BYD3"
+	EventID     uint64 // e.g. 1245, 1240, 1175
+	Code        string // e.g. "GEN24-1245"
+	Label       string // e.g. "SmartMeterCommunicationError"
+	SourceID    uint64 // e.g. 65537 (Smart Meter), 65536 (Battery), 5 (Inverter DC)
+	Severity    int    // 1=error, 2=warning/service, 3=info
+	Type        int    // 0=state condition, 1=point event
+	Viewer      int    // 1=customer-visible Service-Meldung
+	Timestamp   int64  // start Unix seconds
+	ActiveUntil *int64 // nil while currently active; end Unix seconds once resolved
+}
+
+// IsActive reports whether the service condition is currently active.
+func (e InternalEvent) IsActive() bool {
+	return e.ActiveUntil == nil || *e.ActiveUntil == 0
+}
+
 // InternalSnapshot aggregates optional opt-in GEN24 internal endpoint results.
 type InternalSnapshot struct {
-	BMS    []InternalBMSData
-	Cache  []InternalCacheData
-	Meters []InternalMeterData
-	Errors map[string]error
+	BMS      []InternalBMSData
+	Cache    []InternalCacheData
+	Meters   []InternalMeterData
+	Events   []InternalEvent
+	EventsOK bool
+	Errors   map[string]error
 }
 
 // AnySuccess returns true if at least one internal component returned usable data.
@@ -78,7 +104,7 @@ func (s *InternalSnapshot) AnySuccess() bool {
 	if s == nil {
 		return false
 	}
-	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0
+	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0 || s.EventsOK
 }
 
 type internalComponentEntry struct {
@@ -86,40 +112,122 @@ type internalComponentEntry struct {
 	Channels   map[string]float64 `json:"channels"`
 }
 
-// ScrapeInternal fetches the opt-in GEN24 internal endpoint /components/readable in a single
-// request, dynamically classifying BYD BMS and Fronius Inverter components by their channel
-// signatures (compatible with both older numeric IDs and firmware 1.42+ named IDs).
+// ScrapeInternal fetches the opt-in GEN24 internal endpoints /components/readable and
+// /api/status/events concurrently, dynamically classifying BYD BMS, Fronius Inverter,
+// Smart Meter, and multi-condition service event entries.
 func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 	snap := &InternalSnapshot{
 		Errors: make(map[string]error),
 	}
 
-	entries, err := c.fetchInternalComponents(ctx, pathInternalReadable)
-	if err != nil {
-		snap.Errors["internal_readable"] = err
-		c.logger.Warn("Internal API scrape failed", "path", pathInternalReadable, "err", err)
-		return snap
-	}
+	var (
+		entries   map[string]internalComponentEntry
+		compErr   error
+		events    []InternalEvent
+		eventsErr error
+		wg        sync.WaitGroup
+	)
 
-	for _, id := range sortedKeys(entries) {
-		entry := entries[id]
-		switch classifyInternalComponent(entry.Channels) {
-		case componentBMS:
-			if bms := parseInternalBMS(id, entry); bms != nil {
-				snap.BMS = append(snap.BMS, *bms)
-			}
-		case componentInverter:
-			if inv := parseInternalCache(id, entry); inv != nil {
-				snap.Cache = append(snap.Cache, *inv)
-			}
-		case componentSmartMeter:
-			if m := parseInternalMeter(id, entry); m != nil {
-				snap.Meters = append(snap.Meters, *m)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		entries, compErr = c.fetchInternalComponents(ctx, pathInternalReadable)
+	}()
+	go func() {
+		defer wg.Done()
+		events, eventsErr = c.fetchInternalEvents(ctx, pathInternalEvents)
+	}()
+	wg.Wait()
+
+	if compErr != nil {
+		snap.Errors["internal_readable"] = compErr
+		c.logger.Warn("Internal API scrape failed", "path", pathInternalReadable, "err", compErr)
+	} else {
+		for _, id := range sortedKeys(entries) {
+			entry := entries[id]
+			switch classifyInternalComponent(entry.Channels) {
+			case componentBMS:
+				if bms := parseInternalBMS(id, entry); bms != nil {
+					snap.BMS = append(snap.BMS, *bms)
+				}
+			case componentInverter:
+				if inv := parseInternalCache(id, entry); inv != nil {
+					snap.Cache = append(snap.Cache, *inv)
+				}
+			case componentSmartMeter:
+				if m := parseInternalMeter(id, entry); m != nil {
+					snap.Meters = append(snap.Meters, *m)
+				}
 			}
 		}
 	}
 
+	if eventsErr != nil {
+		snap.Errors["internal_events"] = eventsErr
+		c.logger.Warn("Internal events API scrape failed", "path", pathInternalEvents, "err", eventsErr)
+	} else {
+		snap.Events = events
+		snap.EventsOK = true
+	}
+
 	return snap
+}
+
+type rawInternalEvent struct {
+	UUID        string `json:"uuid"`
+	Prefix      string `json:"prefix"`
+	EventID     uint64 `json:"eventID"`
+	Label       string `json:"label"`
+	SourceID    uint64 `json:"sourceID"`
+	Severity    int    `json:"severity"`
+	Type        int    `json:"type"`
+	Viewer      int    `json:"viewer"`
+	Timestamp   int64  `json:"timestamp"`
+	ActiveUntil *int64 `json:"activeUntil"`
+}
+
+func (c *Client) fetchInternalEvents(ctx context.Context, path string) ([]InternalEvent, error) {
+	body, statusCode, err := c.doGet(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
+		return nil, fmt.Errorf("%s: %w", path, ErrInternalAPIUnauthorized)
+	}
+	if statusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", path, statusCode)
+	}
+	var raw []rawInternalEvent
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+
+	out := make([]InternalEvent, 0, len(raw))
+	for _, r := range raw {
+		// Skip internal firmware sentinel markers (e.g. BYD3 0xFFFFFFFF viewer=3 with empty label).
+		if r.EventID == sentinelEventID || (r.Viewer > 1 && strings.TrimSpace(r.Label) == "") {
+			continue
+		}
+		prefix := strings.TrimSpace(r.Prefix)
+		code := strconv.FormatUint(r.EventID, 10)
+		if prefix != "" {
+			code = fmt.Sprintf("%s-%d", prefix, r.EventID)
+		}
+		out = append(out, InternalEvent{
+			UUID:        strings.TrimSpace(r.UUID),
+			Prefix:      prefix,
+			EventID:     r.EventID,
+			Code:        code,
+			Label:       strings.TrimSpace(r.Label),
+			SourceID:    r.SourceID,
+			Severity:    r.Severity,
+			Type:        r.Type,
+			Viewer:      r.Viewer,
+			Timestamp:   r.Timestamp,
+			ActiveUntil: r.ActiveUntil,
+		})
+	}
+	return out, nil
 }
 
 type internalComponentKind int
