@@ -1254,7 +1254,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Direkt verbraucht"
+              "options": "consumed"
             },
             "properties": [
               {
@@ -1266,7 +1266,7 @@
               },
               {
                 "id": "custom.fillOpacity",
-                "value": 100
+                "value": 80
               },
               {
                 "id": "custom.gradientMode",
@@ -1274,7 +1274,7 @@
               },
               {
                 "id": "custom.lineWidth",
-                "value": 1
+                "value": 0
               },
               {
                 "id": "custom.stacking",
@@ -1288,7 +1288,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Leistung zur Batterie"
+              "options": "to battery"
             },
             "properties": [
               {
@@ -1300,7 +1300,7 @@
               },
               {
                 "id": "custom.fillOpacity",
-                "value": 100
+                "value": 80
               },
               {
                 "id": "custom.gradientMode",
@@ -1308,7 +1308,7 @@
               },
               {
                 "id": "custom.lineWidth",
-                "value": 1
+                "value": 0
               },
               {
                 "id": "custom.stacking",
@@ -1322,7 +1322,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Leistung ins Netz"
+              "options": "to grid"
             },
             "properties": [
               {
@@ -1342,7 +1342,7 @@
               },
               {
                 "id": "custom.lineWidth",
-                "value": 1
+                "value": 0
               },
               {
                 "id": "custom.stacking",
@@ -1356,7 +1356,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Verbrauch"
+              "options": "Consumption"
             },
             "properties": [
               {
@@ -1386,7 +1386,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Ladezustand"
+              "options": "State of Charge"
             },
             "properties": [
               {
@@ -1462,7 +1462,7 @@
             "uid": "${datasource}"
           },
           "expr": "clamp_min((-fronius_site_power_load_watts) - clamp_min(fronius_site_power_grid_watts, 0) - clamp_min(fronius_site_power_battery_watts, 0), 0) * (fronius_site_power_pv_watts > bool 0)",
-          "legendFormat": "Direkt verbraucht",
+          "legendFormat": "consumed",
           "refId": "A"
         },
         {
@@ -1471,7 +1471,7 @@
             "uid": "${datasource}"
           },
           "expr": "clamp_min(-fronius_site_power_battery_watts, 0)",
-          "legendFormat": "Leistung zur Batterie",
+          "legendFormat": "to battery",
           "refId": "B"
         },
         {
@@ -1480,7 +1480,7 @@
             "uid": "${datasource}"
           },
           "expr": "clamp_min(-fronius_site_power_grid_watts, 0)",
-          "legendFormat": "Leistung ins Netz",
+          "legendFormat": "to grid",
           "refId": "C"
         },
         {
@@ -1489,7 +1489,7 @@
             "uid": "${datasource}"
           },
           "expr": "-fronius_site_power_load_watts",
-          "legendFormat": "Verbrauch",
+          "legendFormat": "Consumption",
           "refId": "D"
         },
         {
@@ -1498,11 +1498,11 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_storage_soc_ratio",
-          "legendFormat": "Ladezustand",
+          "legendFormat": "State of Charge",
           "refId": "E"
         }
       ],
-      "title": "Solar.web Energiebilanz",
+      "title": "Solar.web Energy Balance",
       "type": "timeseries"
     },
     {
@@ -7967,6 +7967,6 @@
   "timezone": "browser",
   "title": "Fronius GEN24 & BYD HVS+",
   "uid": "fronius-gen24",
-  "version": 74,
+  "version": 77,
   "weekStart": ""
 }
