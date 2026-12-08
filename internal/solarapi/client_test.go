@@ -603,3 +603,58 @@ func TestInternalExtendedStatusPowerUnitAndCommands(t *testing.T) {
 		t.Errorf("expected InverterStandby=nil on 403, got %v", *snap.CommandStatus.InverterStandby)
 	}
 }
+
+func TestScrapeAndInternalRequestsSerialized(t *testing.T) {
+	var inFlight atomic.Int32
+	var maxInFlight atomic.Int32
+	var totalReqs atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cur := inFlight.Add(1)
+		totalReqs.Add(1)
+		for {
+			prev := maxInFlight.Load()
+			if cur <= prev || maxInFlight.CompareAndSwap(prev, cur) {
+				break
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+		inFlight.Add(-1)
+
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/solar_api/"):
+			_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{}}}`))
+		case r.URL.Path == "/components/readable":
+			_, _ = w.Write([]byte(`{"Body":{"Data":{}}}`))
+		case r.URL.Path == "/api/status/events", r.URL.Path == "/api/status/devices":
+			_, _ = w.Write([]byte(`[]`))
+		case r.URL.Path == "/api/status/version":
+			_, _ = w.Write([]byte(`{"swrevisions":{"GEN24":"1.42.9-1"}}`))
+		case r.URL.Path == "/api/status/network":
+			_, _ = w.Write([]byte(`{"interfaces":[]}`))
+		case r.URL.Path == "/api/status/common":
+			_, _ = w.Write([]byte(`{"updateRunning":false}`))
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	defer srv.Close()
+
+	client := New(Options{
+		BaseURL:        srv.URL,
+		AuthUser:       "customer",
+		AuthPassword:   "secret",
+		ConfigCacheTTL: time.Minute,
+		HTTPClient:     srv.Client(),
+	})
+
+	_ = client.Scrape(context.Background(), ScrapeOptions{IncludeInverter3P: true})
+	_ = client.ScrapeInternal(context.Background())
+
+	if got := maxInFlight.Load(); got != 1 {
+		t.Fatalf("max concurrent requests to inverter = %d, want 1", got)
+	}
+	if totalReqs.Load() < 10 {
+		t.Fatalf("expected >= 10 serialized requests across Solar + Internal APIs, got %d", totalReqs.Load())
+	}
+}

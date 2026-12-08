@@ -52,6 +52,7 @@ type Collector struct {
 	invLabelID     string
 	logger         *slog.Logger
 
+	scrapeMu    sync.Mutex
 	errMu       sync.Mutex
 	errCounters map[errKey]float64
 
@@ -448,8 +449,12 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	}
 }
 
-// Collect scrapes the configured Fronius sources concurrently and emits deduplicated metrics.
+// Collect scrapes the configured Fronius sources sequentially to avoid overloading the
+// inverter's single-core Pilot CPU, and emits deduplicated metrics.
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
+	c.scrapeMu.Lock()
+	defer c.scrapeMu.Unlock()
+
 	totalStart := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), c.scrapeTimeout)
 	defer cancel()
@@ -461,42 +466,27 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 		solarDur     time.Duration
 		internalSnap *solarapi.InternalSnapshot
 		internalDur  time.Duration
-		wg           sync.WaitGroup
 	)
 
 	if c.modbus != nil {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			t0 := time.Now()
-			modbusSnap = c.modbus.Scrape(ctx)
-			modbusDur = time.Since(t0)
-		}()
+		t0 := time.Now()
+		modbusSnap = c.modbus.Scrape(ctx)
+		modbusDur = time.Since(t0)
 	}
 
 	if c.solarAPI != nil && c.enableSolarAPI {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			t0 := time.Now()
-			solarSnap = c.solarAPI.Scrape(ctx, solarapi.ScrapeOptions{
-				IncludeInverter3P: c.modbus == nil,
-			})
-			solarDur = time.Since(t0)
-		}()
+		t0 := time.Now()
+		solarSnap = c.solarAPI.Scrape(ctx, solarapi.ScrapeOptions{
+			IncludeInverter3P: c.modbus == nil,
+		})
+		solarDur = time.Since(t0)
 	}
 
 	if c.solarAPI != nil && c.enableInternal {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			t0 := time.Now()
-			internalSnap = c.solarAPI.ScrapeInternal(ctx)
-			internalDur = time.Since(t0)
-		}()
+		t0 := time.Now()
+		internalSnap = c.solarAPI.ScrapeInternal(ctx)
+		internalDur = time.Since(t0)
 	}
-
-	wg.Wait()
 
 	// Track which metric families have already been emitted by Modbus to avoid duplicates.
 	state := &scrapeState{

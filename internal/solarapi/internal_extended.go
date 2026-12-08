@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -112,29 +111,9 @@ func (c *Client) getInternalCachedStatus(ctx context.Context) (*internalCachedSt
 	}
 	c.statusMu.Unlock()
 
-	var (
-		verMap   map[string]string
-		verErr   error
-		netIfs   []InternalNetworkInterface
-		netErr   error
-		updRun   *bool
-		comErr   error
-		wg       sync.WaitGroup
-	)
-	wg.Add(3)
-	go func() {
-		defer wg.Done()
-		verMap, verErr = c.fetchInternalVersion(ctx)
-	}()
-	go func() {
-		defer wg.Done()
-		netIfs, netErr = c.fetchInternalNetwork(ctx)
-	}()
-	go func() {
-		defer wg.Done()
-		updRun, comErr = c.fetchInternalCommonStatus(ctx)
-	}()
-	wg.Wait()
+	verMap, verErr := c.fetchInternalVersion(ctx)
+	netIfs, netErr := c.fetchInternalNetwork(ctx)
+	updRun, comErr := c.fetchInternalCommonStatus(ctx)
 
 	errs := make(map[string]error)
 	res := &internalCachedStatus{}
@@ -402,29 +381,9 @@ func (c *Client) getInternalCommands(ctx context.Context) (*InternalCommandStatu
 	}
 	c.cmdMu.Unlock()
 
-	var (
-		mqttConn *bool
-		cloudErr error
-		nightSoC *float64
-		nightErr error
-		standby  *bool
-		stbyErr  error
-		wg       sync.WaitGroup
-	)
-	wg.Add(3)
-	go func() {
-		defer wg.Done()
-		mqttConn, cloudErr = c.fetchInternalCloudStatus(ctx)
-	}()
-	go func() {
-		defer wg.Done()
-		nightSoC, nightErr = c.fetchInternalNightPreservationLimit(ctx)
-	}()
-	go func() {
-		defer wg.Done()
-		standby, stbyErr = c.fetchInternalStandbyState(ctx)
-	}()
-	wg.Wait()
+	mqttConn, cloudErr := c.fetchInternalCloudStatus(ctx)
+	nightSoC, nightErr := c.fetchInternalNightPreservationLimit(ctx)
+	standby, stbyErr := c.fetchInternalStandbyState(ctx)
 
 	errs := make(map[string]error)
 	st := InternalCommandStatus{}

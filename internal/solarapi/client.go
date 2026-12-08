@@ -85,7 +85,13 @@ func New(opts Options) *Client {
 	}
 	hc := opts.HTTPClient
 	if hc == nil {
-		hc = &http.Client{Timeout: opts.Timeout}
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		tr.MaxConnsPerHost = 1
+		tr.MaxIdleConnsPerHost = 1
+		hc = &http.Client{
+			Timeout:   opts.Timeout,
+			Transport: tr,
+		}
 	}
 	hdrs := http.Header{}
 	for k, vals := range opts.Headers {
@@ -116,7 +122,8 @@ func New(opts Options) *Client {
 	}
 }
 
-// Scrape concurrently fetches relevant Solar API v1 endpoints and returns a Snapshot.
+// Scrape sequentially fetches relevant Solar API v1 endpoints over a single keep-alive
+// connection to minimize CPU load on the inverter, and returns a Snapshot.
 // Per-endpoint errors are captured in Snapshot.Errors so a single failing subsystem
 // (e.g., no battery present) does not abort collection of the rest.
 func (c *Client) Scrape(ctx context.Context, opts ScrapeOptions) *Snapshot {
@@ -142,116 +149,66 @@ func (c *Client) Scrape(ctx context.Context, opts ScrapeOptions) *Snapshot {
 		queryOhmpilot = len(devInfo.Ohmpilot) > 0
 	}
 
-	var (
-		mu sync.Mutex
-		wg sync.WaitGroup
-	)
 	recordErr := func(name string, err error) {
-		mu.Lock()
 		snap.Errors[name] = err
-		mu.Unlock()
 		c.logger.Warn("Solar API endpoint failed", "endpoint", name, "err", err)
 	}
 
 	// 1. Site power flow (always fetched).
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		data, err := getJSON[PowerFlowData](ctx, c, pathPowerFlow)
-		if err != nil {
-			recordErr("powerflow", err)
-			return
-		}
-		mu.Lock()
+	if data, err := getJSON[PowerFlowData](ctx, c, pathPowerFlow); err != nil {
+		recordErr("powerflow", err)
+	} else {
 		snap.PowerFlow = &data
-		mu.Unlock()
-	}()
+	}
 
 	// 2. Storage BMS telemetry (BYD HVS+ cell temperature, capacity, DC V/A, metadata).
 	if queryStorage {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			data, err := getJSON[map[string]StorageDevice](ctx, c, pathStorageRealtime)
-			if err != nil {
-				recordErr("storage", err)
-				return
-			}
-			mu.Lock()
+		if data, err := getJSON[map[string]StorageDevice](ctx, c, pathStorageRealtime); err != nil {
+			recordErr("storage", err)
+		} else {
 			snap.Storage = data
-			mu.Unlock()
-		}()
+		}
 	}
 
 	// 3. Inverter status/error codes (CommonInverterData) and optional 3P fallback.
-	for _, id := range invIDs {
-		invID := id
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			p := fmt.Sprintf("%s?Scope=Device&DeviceId=%s&DataCollection=CommonInverterData",
-				pathInverterRealtime, url.QueryEscape(invID))
-			data, err := getJSON[InverterCommonData](ctx, c, p)
-			if err != nil {
-				recordErr("inverter_common_"+invID, err)
-				return
-			}
-			mu.Lock()
+	for _, invID := range invIDs {
+		p := fmt.Sprintf("%s?Scope=Device&DeviceId=%s&DataCollection=CommonInverterData",
+			pathInverterRealtime, url.QueryEscape(invID))
+		if data, err := getJSON[InverterCommonData](ctx, c, p); err != nil {
+			recordErr("inverter_common_"+invID, err)
+		} else {
 			snap.InverterCommon[invID] = data
-			mu.Unlock()
-		}()
+		}
 
 		if opts.IncludeInverter3P {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				p := fmt.Sprintf("%s?Scope=Device&DeviceId=%s&DataCollection=3PInverterData",
-					pathInverterRealtime, url.QueryEscape(invID))
-				data, err := getJSON[Inverter3PData](ctx, c, p)
-				if err != nil {
-					recordErr("inverter_3p_"+invID, err)
-					return
-				}
-				mu.Lock()
+			p3 := fmt.Sprintf("%s?Scope=Device&DeviceId=%s&DataCollection=3PInverterData",
+				pathInverterRealtime, url.QueryEscape(invID))
+			if data, err := getJSON[Inverter3PData](ctx, c, p3); err != nil {
+				recordErr("inverter_3p_"+invID, err)
+			} else {
 				snap.Inverter3P[invID] = data
-				mu.Unlock()
-			}()
+			}
 		}
 	}
 
 	// 4. Smart Meter metadata (location, enable/visible) and fallback telemetry.
 	if queryMeters {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			data, err := getJSON[map[string]MeterDevice](ctx, c, pathMeterRealtime)
-			if err != nil {
-				recordErr("meter", err)
-				return
-			}
-			mu.Lock()
+		if data, err := getJSON[map[string]MeterDevice](ctx, c, pathMeterRealtime); err != nil {
+			recordErr("meter", err)
+		} else {
 			snap.Meters = data
-			mu.Unlock()
-		}()
+		}
 	}
 
 	// 5. Ohmpilot (auto-queried when discovered via GetActiveDeviceInfo).
 	if queryOhmpilot {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			data, err := getJSON[map[string]OhmPilotDevice](ctx, c, pathOhmPilotRealtime)
-			if err != nil {
-				recordErr("ohmpilot", err)
-				return
-			}
-			mu.Lock()
+		if data, err := getJSON[map[string]OhmPilotDevice](ctx, c, pathOhmPilotRealtime); err != nil {
+			recordErr("ohmpilot", err)
+		} else {
 			snap.OhmPilots = data
-			mu.Unlock()
-		}()
+		}
 	}
 
-	wg.Wait()
 	return snap
 }
 

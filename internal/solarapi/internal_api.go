@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -151,57 +150,24 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 		Errors: make(map[string]error),
 	}
 
-	var (
-		entries      map[string]internalComponentEntry
-		compErr      error
-		events       []InternalEvent
-		eventsErr    error
-		devices      []InternalDeviceStatus
-		devicesErr   error
-		cachedStatus *internalCachedStatus
-		statusErrs   map[string]error
-		batCfg       *InternalBatteryConfig
-		batCfgErr    error
-		puCfg        *InternalPowerUnitConfig
-		puCfgErr     error
-		cmdStatus    *InternalCommandStatus
-		cmdErrs      map[string]error
-		wg           sync.WaitGroup
-	)
+	entries, compErr := c.fetchInternalComponents(ctx, pathInternalReadable)
+	events, eventsErr := c.fetchInternalEvents(ctx, pathInternalEvents)
+	devices, devicesErr := c.fetchInternalDevices(ctx)
+	cachedStatus, statusErrs := c.getInternalCachedStatus(ctx)
 
-	wg.Add(4)
-	go func() {
-		defer wg.Done()
-		entries, compErr = c.fetchInternalComponents(ctx, pathInternalReadable)
-	}()
-	go func() {
-		defer wg.Done()
-		events, eventsErr = c.fetchInternalEvents(ctx, pathInternalEvents)
-	}()
-	go func() {
-		defer wg.Done()
-		devices, devicesErr = c.fetchInternalDevices(ctx)
-	}()
-	go func() {
-		defer wg.Done()
-		cachedStatus, statusErrs = c.getInternalCachedStatus(ctx)
-	}()
+	var (
+		batCfg    *InternalBatteryConfig
+		batCfgErr error
+		puCfg     *InternalPowerUnitConfig
+		puCfgErr  error
+		cmdStatus *InternalCommandStatus
+		cmdErrs   map[string]error
+	)
 	if c.digest != nil {
-		wg.Add(3)
-		go func() {
-			defer wg.Done()
-			batCfg, batCfgErr = c.getInternalBatteryConfig(ctx)
-		}()
-		go func() {
-			defer wg.Done()
-			puCfg, puCfgErr = c.getInternalPowerUnitConfig(ctx)
-		}()
-		go func() {
-			defer wg.Done()
-			cmdStatus, cmdErrs = c.getInternalCommands(ctx)
-		}()
+		batCfg, batCfgErr = c.getInternalBatteryConfig(ctx)
+		puCfg, puCfgErr = c.getInternalPowerUnitConfig(ctx)
+		cmdStatus, cmdErrs = c.getInternalCommands(ctx)
 	}
-	wg.Wait()
 
 	if compErr != nil {
 		snap.Errors["internal_readable"] = compErr
