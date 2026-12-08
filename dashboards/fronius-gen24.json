@@ -34,7 +34,6 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "id": null,
   "links": [],
   "liveNow": false,
   "panels": [
@@ -329,6 +328,73 @@
       "fieldConfig": {
         "defaults": {
           "color": {
+            "fixedColor": "#ad46ff",
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 2
+              }
+            ]
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 0
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "13.3.2",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(fronius_storage_energy_remaining_watthours or (fronius_storage_soc_ratio * fronius_storage_capacity_maximum_watthours)) / 1000",
+          "legendFormat": "Stored",
+          "refId": "A"
+        }
+      ],
+      "title": "Stored Energy",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
             "fixedColor": "red",
             "mode": "continuous-plasma"
           },
@@ -359,7 +425,7 @@
       "gridPos": {
         "h": 4,
         "w": 3,
-        "x": 12,
+        "x": 15,
         "y": 0
       },
       "id": 5,
@@ -405,73 +471,6 @@
       ],
       "title": "Battery SoC",
       "type": "gauge"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "fixedColor": "#ad46ff",
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "orange",
-                "value": 0
-              },
-              {
-                "color": "green",
-                "value": 2
-              }
-            ]
-          },
-          "unit": "kwatth"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 3,
-        "x": 15,
-        "y": 0
-      },
-      "id": 6,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "area",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "percentChangeColorMode": "standard",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showPercentChange": false,
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "pluginVersion": "13.3.2",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "(fronius_storage_energy_remaining_watthours or (fronius_storage_soc_ratio * fronius_storage_capacity_maximum_watthours)) / 1000",
-          "legendFormat": "Stored",
-          "refId": "A"
-        }
-      ],
-      "title": "Stored Energy",
-      "type": "stat"
     },
     {
       "datasource": {
@@ -627,6 +626,93 @@
       ],
       "title": "Active Events",
       "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Energy flows (Solar, Battery, Grid, Home) over the selected dashboard time range.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "kwatth"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 0,
+        "y": 4
+      },
+      "id": 12,
+      "options": {
+        "color": "blue",
+        "iteration": 10,
+        "labelSize": 13,
+        "monochrome": false,
+        "nodeColor": "transparent",
+        "nodePadding": 18,
+        "nodeWidth": 10,
+        "valueField": "Value"
+      },
+      "pluginVersion": "1.1.4",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "exemplar": false,
+          "expr": "label_replace(label_replace((sum(increase(fronius_inverter_battery_energy_charged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[$__range]))) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Battery\", \"\", \"\")\nor\nlabel_replace(label_replace(clamp_min(sum(increase(fronius_site_energy_watthours_total[$__range])) - (sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) - sum(increase(fronius_meter_energy_export_watthours_total[$__range])), 0) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace((sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) / 1000, \"src\", \"Battery\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_export_watthours_total[$__range])) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Grid\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_import_watthours_total[$__range])) / 1000, \"src\", \"Grid\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "dst": false,
+              "src": false
+            },
+            "includeByName": {},
+            "indexByName": {
+              "Time": 0,
+              "Value": 3,
+              "dst": 2,
+              "src": 1
+            },
+            "renameByName": {
+              "dst": " ",
+              "src": " "
+            }
+          }
+        }
+      ],
+      "type": "netsage-sankey-panel"
     },
     {
       "datasource": {
@@ -888,35 +974,6 @@
             ]
           },
           {
-            "__systemRef": "hideSeriesFrom",
-            "matcher": {
-              "id": "byNames",
-              "options": {
-                "mode": "exclude",
-                "names": [
-                  "consumed",
-                  "from battery",
-                  "to battery",
-                  "to grid",
-                  "Consumption",
-                  "SoC"
-                ],
-                "prefix": "All except:",
-                "readOnly": true
-              }
-            },
-            "properties": [
-              {
-                "id": "custom.hideFrom",
-                "value": {
-                  "legend": false,
-                  "tooltip": true,
-                  "viz": true
-                }
-              }
-            ]
-          },
-          {
             "matcher": {
               "id": "byName",
               "options": "from battery"
@@ -955,7 +1012,7 @@
       "gridPos": {
         "h": 8,
         "w": 15,
-        "x": 0,
+        "x": 4,
         "y": 4
       },
       "id": 13,
@@ -983,8 +1040,10 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "fronius_site_power_pv_watts",
+          "editorMode": "code",
+          "expr": "fronius_site_power_flow_watts{flow=\"pv\"}",
           "legendFormat": "PV",
+          "range": true,
           "refId": "F"
         },
         {
@@ -992,8 +1051,10 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
+          "editorMode": "code",
           "expr": "fronius_site_power_flow_watts{flow=\"consumed\"}",
           "legendFormat": "consumed",
+          "range": true,
           "refId": "A"
         },
         {
@@ -1028,8 +1089,10 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "-fronius_site_power_load_watts",
+          "editorMode": "code",
+          "expr": "fronius_site_power_flow_watts{flow=\"load\"}",
           "legendFormat": "Consumption",
+          "range": true,
           "refId": "D"
         },
         {
@@ -1044,93 +1107,6 @@
       ],
       "title": "Energy Balance",
       "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "description": "Energy flows (Solar, Battery, Grid, Home) over the selected dashboard time range.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": 0
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          },
-          "unit": "kwatth"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 4,
-        "x": 15,
-        "y": 4
-      },
-      "id": 12,
-      "options": {
-        "color": "blue",
-        "iteration": 10,
-        "labelSize": 13,
-        "monochrome": false,
-        "nodeColor": "transparent",
-        "nodePadding": 18,
-        "nodeWidth": 10,
-        "valueField": "Value"
-      },
-      "pluginVersion": "1.1.4",
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "editorMode": "code",
-          "exemplar": false,
-          "expr": "label_replace(label_replace((sum(increase(fronius_inverter_battery_energy_charged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"3\"}[$__range]))) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Battery\", \"\", \"\")\nor\nlabel_replace(label_replace(clamp_min(sum(increase(fronius_site_energy_watthours_total[$__range])) - (sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) - sum(increase(fronius_meter_energy_export_watthours_total[$__range])), 0) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace((sum(increase(fronius_inverter_battery_energy_discharged_watthours_total[$__range])) or sum(increase(fronius_mppt_energy_watthours_total{module=\"4\"}[$__range]))) / 1000, \"src\", \"Battery\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_export_watthours_total[$__range])) / 1000, \"src\", \"Solar\", \"\", \"\"), \"dst\", \"Grid\", \"\", \"\")\nor\nlabel_replace(label_replace(sum(increase(fronius_meter_energy_import_watthours_total[$__range])) / 1000, \"src\", \"Grid\", \"\", \"\"), \"dst\", \"Home\", \"\", \"\")",
-          "format": "table",
-          "instant": true,
-          "range": false,
-          "refId": "A"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true,
-              "__name__": true,
-              "dst": false,
-              "src": false
-            },
-            "includeByName": {},
-            "indexByName": {
-              "Time": 0,
-              "Value": 3,
-              "dst": 2,
-              "src": 1
-            },
-            "renameByName": {
-              "dst": " ",
-              "src": " "
-            }
-          }
-        }
-      ],
-      "type": "netsage-sankey-panel"
     },
     {
       "datasource": {
@@ -2640,7 +2616,7 @@
         "y": 34
       },
       "id": 99,
-      "title": "Battery \u2014 BYD HVS+",
+      "title": "Battery — BYD HVS+",
       "type": "row"
     },
     {
@@ -4534,6 +4510,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "description": "Fronius GEN24 /api/status/devices subsystem state (T_Device_Status): 0=Inactive (e.g. inverter night standby), 1=Running, 2=Warning, 3=Error.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -4543,12 +4520,24 @@
             {
               "options": {
                 "0": {
-                  "color": "red",
-                  "text": "Offline"
+                  "color": "#525866",
+                  "index": 0,
+                  "text": "Inactive"
                 },
                 "1": {
                   "color": "green",
+                  "index": 1,
                   "text": "Running"
+                },
+                "2": {
+                  "color": "orange",
+                  "index": 2,
+                  "text": "Warning"
+                },
+                "3": {
+                  "color": "red",
+                  "index": 3,
+                  "text": "Error"
                 }
               },
               "type": "value"
@@ -4558,12 +4547,19 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
-                "value": 0
+                "color": "#525866"
               },
               {
                 "color": "green",
                 "value": 1
+              },
+              {
+                "color": "orange",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 3
               }
             ]
           },
@@ -4592,6 +4588,9 @@
           "values": false
         },
         "showPercentChange": false,
+        "text": {
+          "valueSize": 16
+        },
         "textMode": "value_and_name",
         "wideLayout": true
       },
@@ -4603,6 +4602,7 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_device_status",
+          "instant": true,
           "legendFormat": "{{type}}",
           "refId": "A"
         }
@@ -6258,7 +6258,7 @@
             "axisBorderShow": false,
             "axisCenteredZero": true,
             "axisColorMode": "text",
-            "axisLabel": "\u0394V (Inverter \u2212 Meter)",
+            "axisLabel": "ΔV (Inverter − Meter)",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "barWidthFactor": 0.6,
@@ -6334,11 +6334,11 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_inverter_voltage_ac_volts - on(phase) group_left fronius_meter_voltage_ac_volts",
-          "legendFormat": "\u0394V {{phase}}",
+          "legendFormat": "ΔV {{phase}}",
           "refId": "A"
         }
       ],
-      "title": "Inverter-to-Meter Voltage Drop (\u0394V per Phase)",
+      "title": "Inverter-to-Meter Voltage Drop (ΔV per Phase)",
       "type": "timeseries"
     },
     {
@@ -6771,7 +6771,7 @@
           "refId": "B"
         }
       ],
-      "title": "Inverter DC\u2192AC Efficiency & Heat Loss",
+      "title": "Inverter DC→AC Efficiency & Heat Loss",
       "type": "timeseries"
     },
     {
@@ -6877,7 +6877,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of M\u03a9.",
+      "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of MΩ.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -7788,6 +7788,7 @@
   "timezone": "browser",
   "title": "Fronius GEN24 & BYD HVS+",
   "uid": "fronius-gen24",
-  "version": 84,
-  "weekStart": ""
+  "version": 89,
+  "weekStart": "",
+  "id": null
 }
