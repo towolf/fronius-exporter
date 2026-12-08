@@ -93,7 +93,7 @@ Every flag can also be set via an environment variable (`FRONIUS_*`). CLI flags 
 | `--internal-api.enabled` | `FRONIUS_INTERNAL_API_ENABLED` | `false` | Opt-in GEN24 `/components/readable` and `/api/status/events` collection |
 | `--internal-api.auth-user` | `FRONIUS_AUTH_USER` | `customer` | GEN24 WebUI Digest auth username for authenticated config endpoints |
 | `--internal-api.auth-password` | `FRONIUS_AUTH_PASSWORD` | `""` | GEN24 WebUI Digest auth password; when set with `--internal-api.enabled`, scrapes `/api/config/{batteries,powerunit}` and `/api/commands/*` |
-| `--internal-api.config-cache-ttl` | `FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL` | `60s` | Cache TTL for authenticated GEN24 config endpoints |
+| `--internal-api.config-cache-ttl` | `FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL` | `30m` | Cache TTL for slow-changing GEN24 status/config/command endpoints |
 
 ## Sign Conventions & Label Alignment
 

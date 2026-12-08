@@ -22,8 +22,8 @@ const (
 	pathOhmPilotRealtime = "/solar_api/v1/GetOhmPilotRealtimeData.cgi?Scope=System"
 	pathInverterRealtime = "/solar_api/v1/GetInverterRealtimeData.cgi"
 
-	activeDeviceCacheTTL = 5 * time.Minute
-	defaultConfigCacheTTL = 60 * time.Second
+	activeDeviceCacheTTL  = 5 * time.Minute
+	defaultConfigCacheTTL = 30 * time.Minute
 	maxResponseBytes     = 4 << 20 // 4 MiB safety cap
 )
 

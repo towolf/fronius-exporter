@@ -82,7 +82,7 @@ func DefaultConfig() Config {
 		InternalAPI: InternalAPIConfig{
 			Enabled:        false,
 			AuthUser:       "customer",
-			ConfigCacheTTL: 60 * time.Second,
+			ConfigCacheTTL: 30 * time.Minute,
 		},
 	}
 }
