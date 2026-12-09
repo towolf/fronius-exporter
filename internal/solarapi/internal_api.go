@@ -2,13 +2,10 @@ package solarapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"strconv"
 	"strings"
-	"time"
 )
 
 const (
@@ -31,6 +28,9 @@ type InternalBMSData struct {
 	SWVersion            string
 	HWVersion            string
 	StateOfHealthRatio   *float64 // 0..1
+	VoltageDC            *float64 // BAT_VOLTAGE_DC_INTERNAL_F64 (V)
+	CurrentDC            *float64 // BAT_CURRENT_DC_F64 (A, negative = discharging, positive = charging)
+	CellTempC            *float64 // BAT_TEMPERATURE_CELL_F64 (°C)
 	CellTempMinC         *float64
 	CellTempMaxC         *float64
 	AmbientTempC         *float64
@@ -264,43 +264,14 @@ type rawInternalBatteryConfig struct {
 }
 
 func (c *Client) getInternalBatteryConfig(ctx context.Context) (*InternalBatteryConfig, error) {
-	c.batCfgMu.Lock()
-	if c.batCfg != nil && time.Since(c.batCfgAt) < c.configCacheTTL {
-		cached := *c.batCfg
-		c.batCfgMu.Unlock()
-		return &cached, nil
+	if cached, ok := c.batCfgCache.get(c.configCacheTTL); ok {
+		cp := *cached
+		return &cp, nil
 	}
-	c.batCfgMu.Unlock()
 
-	cfg, err := c.fetchInternalBatteryConfig(ctx, pathInternalBatteryConfig)
+	raw, err := getInternalJSON[rawInternalBatteryConfig](ctx, c, pathInternalBatteryConfig, true, false)
 	if err != nil {
 		return nil, err
-	}
-
-	c.batCfgMu.Lock()
-	c.batCfg = cfg
-	c.batCfgAt = time.Now()
-	c.batCfgMu.Unlock()
-
-	copyCfg := *cfg
-	return &copyCfg, nil
-}
-
-func (c *Client) fetchInternalBatteryConfig(ctx context.Context, path string) (*InternalBatteryConfig, error) {
-	body, statusCode, err := c.doGetDigest(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("%s: %w", path, ErrInternalAPIUnauthorized)
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", path, statusCode)
-	}
-
-	var raw rawInternalBatteryConfig
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
 
 	pctToRatio := func(p *float64) *float64 {
@@ -311,7 +282,7 @@ func (c *Client) fetchInternalBatteryConfig(ctx context.Context, path string) (*
 		return &v
 	}
 
-	return &InternalBatteryConfig{
+	cfg := &InternalBatteryConfig{
 		SoCMaxRatio:            pctToRatio(raw.SoCMaxPct),
 		SoCMinRatio:            pctToRatio(raw.SoCMinPct),
 		SoCMode:                strings.TrimSpace(raw.SoCMode),
@@ -324,7 +295,11 @@ func (c *Client) fetchInternalBatteryConfig(ctx context.Context, path string) (*
 		SupportSoCActive:       raw.SupportSoCActive,
 		SupportSoCRatio:        pctToRatio(raw.SupportSoCPct),
 		SupportSoCMode:         strings.TrimSpace(raw.SupportSoCMode),
-	}, nil
+	}
+
+	c.batCfgCache.set(cfg)
+	copyCfg := *cfg
+	return &copyCfg, nil
 }
 
 type rawInternalEvent struct {
@@ -341,19 +316,9 @@ type rawInternalEvent struct {
 }
 
 func (c *Client) fetchInternalEvents(ctx context.Context, path string) ([]InternalEvent, error) {
-	body, statusCode, err := c.doGet(ctx, path)
+	raw, err := getInternalJSON[[]rawInternalEvent](ctx, c, path, false, false)
 	if err != nil {
 		return nil, err
-	}
-	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("%s: %w", path, ErrInternalAPIUnauthorized)
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", path, statusCode)
-	}
-	var raw []rawInternalEvent
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
 
 	out := make([]InternalEvent, 0, len(raw))
@@ -424,19 +389,9 @@ func classifyInternalComponent(ch map[string]float64) internalComponentKind {
 }
 
 func (c *Client) fetchInternalComponents(ctx context.Context, path string) (map[string]internalComponentEntry, error) {
-	body, statusCode, err := c.doGet(ctx, path)
+	env, err := getInternalJSON[Envelope[map[string]internalComponentEntry]](ctx, c, path, false, false)
 	if err != nil {
 		return nil, err
-	}
-	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return nil, fmt.Errorf("%s: %w", path, ErrInternalAPIUnauthorized)
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", path, statusCode)
-	}
-	var env Envelope[map[string]internalComponentEntry]
-	if err := json.Unmarshal(body, &env); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
 	}
 	if env.Head.Status.Code != 0 {
 		return nil, fmt.Errorf("GET %s: internal API error code %d (%s)",
@@ -463,6 +418,18 @@ func parseInternalBMS(id string, entry internalComponentEntry) *InternalBMSData 
 	if v, ok := ch["BAT_VALUE_STATE_OF_HEALTH_RELATIVE_U16"]; ok {
 		r := v / 100.0
 		out.StateOfHealthRatio = &r
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_VOLTAGE_DC_INTERNAL_F64"]; ok {
+		out.VoltageDC = &v
+		hasMetric = true
+	}
+	if v, ok := firstChannel(ch, "BAT_CURRENT_DC_F64", "BAT_CURRENT_DC_INTERNAL_F64"); ok {
+		out.CurrentDC = &v
+		hasMetric = true
+	}
+	if v, ok := ch["BAT_TEMPERATURE_CELL_F64"]; ok {
+		out.CellTempC = &v
 		hasMetric = true
 	}
 	if v, ok := ch["BAT_TEMPERATURE_CELL_MIN_F64"]; ok {

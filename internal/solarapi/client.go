@@ -22,9 +22,8 @@ const (
 	pathOhmPilotRealtime = "/solar_api/v1/GetOhmPilotRealtimeData.cgi?Scope=System"
 	pathInverterRealtime = "/solar_api/v1/GetInverterRealtimeData.cgi"
 
-	activeDeviceCacheTTL  = 5 * time.Minute
 	defaultConfigCacheTTL = 30 * time.Minute
-	maxResponseBytes     = 4 << 20 // 4 MiB safety cap
+	maxResponseBytes      = 4 << 20 // 4 MiB safety cap
 )
 
 // Options configures a Fronius Solar API v1 HTTP client.
@@ -50,26 +49,18 @@ type Client struct {
 	digest         *digestAuth
 	configCacheTTL time.Duration
 
-	devMu       sync.Mutex
-	devInfo     *ActiveDeviceInfo
-	devInfoAt   time.Time
-	devInfoOnce bool
+	devInfoOnce sync.Once
+	devCache    ttlCache[*ActiveDeviceInfo]
+	meterCache  ttlCache[map[string]MeterDevice]
+	storCache   ttlCache[map[string]StorageDevice]
 
-	batCfgMu sync.Mutex
-	batCfg   *InternalBatteryConfig
-	batCfgAt time.Time
+	batCfgCache    ttlCache[*InternalBatteryConfig]
+	statusCache    ttlCache[*internalCachedStatus]
+	powerUnitCache ttlCache[*InternalPowerUnitConfig]
+	cmdCache       ttlCache[*InternalCommandStatus]
 
-	statusMu     sync.Mutex
-	statusCached *internalCachedStatus
-	statusAt     time.Time
-
-	powerUnitMu sync.Mutex
-	powerUnit   *InternalPowerUnitConfig
-	powerUnitAt time.Time
-
-	cmdMu     sync.Mutex
-	cmdCached *internalCachedCommands
-	cmdAt     time.Time
+	skipMu           sync.Mutex
+	skippedEndpoints map[string]bool
 }
 
 // New creates a new Solar API v1 HTTP client.
@@ -161,9 +152,18 @@ func (c *Client) Scrape(ctx context.Context, opts ScrapeOptions) *Snapshot {
 		snap.PowerFlow = &data
 	}
 
-	// 2. Storage BMS telemetry (BYD HVS+ cell temperature, capacity, DC V/A, metadata).
+	// 2. Storage BMS telemetry (cached at ConfigCacheTTL when Modbus + internal API provide live BMS data).
 	if queryStorage {
-		if data, err := getJSON[map[string]StorageDevice](ctx, c, pathStorageRealtime); err != nil {
+		if opts.CacheStorage {
+			if cached, ok := c.storCache.get(c.configCacheTTL); ok {
+				snap.Storage = cached
+			} else if data, err := getJSON[map[string]StorageDevice](ctx, c, pathStorageRealtime); err != nil {
+				recordErr("storage", err)
+			} else {
+				c.storCache.set(data)
+				snap.Storage = data
+			}
+		} else if data, err := getJSON[map[string]StorageDevice](ctx, c, pathStorageRealtime); err != nil {
 			recordErr("storage", err)
 		} else {
 			snap.Storage = data
@@ -191,9 +191,18 @@ func (c *Client) Scrape(ctx context.Context, opts ScrapeOptions) *Snapshot {
 		}
 	}
 
-	// 4. Smart Meter metadata (location, enable/visible) and fallback telemetry.
+	// 4. Smart Meter metadata (cached at ConfigCacheTTL when Modbus already provides live meter telemetry).
 	if queryMeters {
-		if data, err := getJSON[map[string]MeterDevice](ctx, c, pathMeterRealtime); err != nil {
+		if opts.CacheMeters {
+			if cached, ok := c.meterCache.get(c.configCacheTTL); ok {
+				snap.Meters = cached
+			} else if data, err := getJSON[map[string]MeterDevice](ctx, c, pathMeterRealtime); err != nil {
+				recordErr("meter", err)
+			} else {
+				c.meterCache.set(data)
+				snap.Meters = data
+			}
+		} else if data, err := getJSON[map[string]MeterDevice](ctx, c, pathMeterRealtime); err != nil {
 			recordErr("meter", err)
 		} else {
 			snap.Meters = data
@@ -213,38 +222,28 @@ func (c *Client) Scrape(ctx context.Context, opts ScrapeOptions) *Snapshot {
 }
 
 func (c *Client) getActiveDevices(ctx context.Context) *ActiveDeviceInfo {
-	c.devMu.Lock()
-	if c.devInfo != nil && time.Since(c.devInfoAt) < activeDeviceCacheTTL {
-		info := c.devInfo
-		c.devMu.Unlock()
+	if info, ok := c.devCache.get(c.configCacheTTL); ok {
 		return info
 	}
-	c.devMu.Unlock()
 
 	info, err := getJSON[ActiveDeviceInfo](ctx, c, pathActiveDeviceInfo)
 	if err != nil {
 		c.logger.Debug("GetActiveDeviceInfo failed, using default Solar API discovery", "err", err)
-		c.devMu.Lock()
-		cached := c.devInfo
-		c.devMu.Unlock()
-		return cached
+		if cached, ok := c.devCache.stale(); ok {
+			return cached
+		}
+		return nil
 	}
 
-	c.devMu.Lock()
-	c.devInfo = &info
-	c.devInfoAt = time.Now()
-	first := !c.devInfoOnce
-	c.devInfoOnce = true
-	c.devMu.Unlock()
-
-	if first {
+	c.devCache.set(&info)
+	c.devInfoOnce.Do(func() {
 		c.logger.Info("Discovered active Solar API devices",
 			"inverters", len(info.Inverter),
 			"meters", len(info.Meter),
 			"storage", len(info.Storage),
 			"ohmpilot", len(info.Ohmpilot),
 		)
-	}
+	})
 	return &info
 }
 

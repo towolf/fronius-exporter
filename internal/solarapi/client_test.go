@@ -658,3 +658,65 @@ func TestScrapeAndInternalRequestsSerialized(t *testing.T) {
 		t.Fatalf("expected >= 10 serialized requests across Solar + Internal APIs, got %d", totalReqs.Load())
 	}
 }
+
+func TestSolarAPICacheMetersStorageAndPermanent403Skip(t *testing.T) {
+	var meterHits, storageHits, nightHits atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/solar_api/v1/GetActiveDeviceInfo.cgi":
+			_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{"Inverter":{"1":{}},"Meter":{"0":{}},"Storage":{"0":{}}}}}`))
+		case "/solar_api/v1/GetPowerFlowRealtimeData.fcgi":
+			_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{"Site":{"Mode":"produce-only"}}}}`))
+		case "/solar_api/v1/GetInverterRealtimeData.cgi":
+			_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{"DeviceStatus":{"StatusCode":7}}}}`))
+		case "/solar_api/v1/GetMeterRealtimeData.cgi":
+			meterHits.Add(1)
+			_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{"0":{"Meter_Location_Current":0}}}}`))
+		case "/solar_api/v1/GetStorageRealtimeData.cgi":
+			storageHits.Add(1)
+			_, _ = w.Write([]byte(`{"Head":{"Status":{"Code":0}},"Body":{"Data":{"0":{"Controller":{"DesignedCapacity":10225}}}}}`))
+		case "/api/commands/GetCloudConnectionStatus":
+			_, _ = w.Write([]byte(`{"success":true,"resultData":{"mqttConnected":true}}`))
+		case "/api/commands/GetNightPreservationLimit":
+			nightHits.Add(1)
+			w.WriteHeader(http.StatusForbidden)
+		case "/api/commands/StandbyState":
+			_, _ = w.Write([]byte(`{"success":true,"resultData":{"standby":false}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	// 1. Meter + Storage caching within ConfigCacheTTL.
+	c1 := New(Options{
+		BaseURL:        srv.URL,
+		ConfigCacheTTL: time.Minute,
+		HTTPClient:     srv.Client(),
+	})
+	opts := ScrapeOptions{CacheMeters: true, CacheStorage: true}
+	_ = c1.Scrape(context.Background(), opts)
+	_ = c1.Scrape(context.Background(), opts)
+	if meterHits.Load() != 1 {
+		t.Errorf("GetMeterRealtimeData hits = %d, want 1 (cached)", meterHits.Load())
+	}
+	if storageHits.Load() != 1 {
+		t.Errorf("GetStorageRealtimeData hits = %d, want 1 (cached)", storageHits.Load())
+	}
+
+	// 2. Permanent 403 skip on optional internal command even across cache expiries.
+	c2 := New(Options{
+		BaseURL:        srv.URL,
+		AuthUser:       "customer",
+		AuthPassword:   "secret",
+		ConfigCacheTTL: 5 * time.Millisecond,
+		HTTPClient:     srv.Client(),
+	})
+	_, _ = c2.getInternalCommands(context.Background())
+	time.Sleep(15 * time.Millisecond)
+	_, _ = c2.getInternalCommands(context.Background())
+	if nightHits.Load() != 1 {
+		t.Errorf("GetNightPreservationLimit hits = %d, want 1 (permanently skipped after 403)", nightHits.Load())
+	}
+}

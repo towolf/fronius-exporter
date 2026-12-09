@@ -194,6 +194,13 @@ type ScrapeOptions struct {
 	// IncludeInverter3P requests 3PInverterData (L1/L2/L3 AC V/A) in addition to CommonInverterData.
 	// Typically enabled only when Modbus TCP is disabled or unavailable.
 	IncludeInverter3P bool
+	// CacheMeters caches GetMeterRealtimeData.cgi for ConfigCacheTTL when Modbus already
+	// provides live Smart Meter telemetry (leaving only static Meter_Location_Current).
+	CacheMeters bool
+	// CacheStorage caches GetStorageRealtimeData.cgi for ConfigCacheTTL when Modbus and
+	// /components/readable already provide live BYD BMS telemetry (leaving only static
+	// metadata like model/serial and DesignedCapacity).
+	CacheStorage bool
 }
 
 // Snapshot holds the combined result of a Solar API v1 scrape.

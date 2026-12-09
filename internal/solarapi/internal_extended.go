@@ -4,10 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"net/http"
 	"strings"
-	"time"
 )
 
 const (
@@ -40,24 +37,24 @@ type InternalNetworkInterface struct {
 
 // InternalMPPTConfig holds configured per-MPPT metadata from /api/config/powerunit.
 type InternalMPPTConfig struct {
-	Module               string   // "1", "2", ...
-	ConnectedPeakPowerW  *float64 // PV_POWERACTIVE_CONNECTED_PEAK_MAX_0N_U32 (Wp)
-	DynamicPeakMode      *float64 // PV_MODE_DYNAMICPEAK_0N_U16 (0=off, 1=on, 2=on_mlsd)
+	Module              string   // "1", "2", ...
+	ConnectedPeakPowerW *float64 // PV_POWERACTIVE_CONNECTED_PEAK_MAX_0N_U32 (Wp)
+	DynamicPeakMode     *float64 // PV_MODE_DYNAMICPEAK_0N_U16 (0=off, 1=on, 2=on_mlsd)
 }
 
 // InternalPowerUnitConfig holds high-value settings from /api/config/powerunit.
 type InternalPowerUnitConfig struct {
-	MPPTs                       []InternalMPPTConfig
-	BackupModeType              *float64 // DEVICE_MODE_BACKUPMODE_TYPE_U16 (0=Off, 1=FullBackup, 2=PvPoint, 3=PvPointComfort, 4=BackupSupport)
-	InsulationWarningThreshold  *float64 // ISO_RESISTANCE_WARNINGTHRESHOLD_F32 (Ohms)
-	InsulationWarningEnabled    *bool    // ISO_MODE_WARNING_U16 != 0
+	MPPTs                      []InternalMPPTConfig
+	BackupModeType             *float64 // DEVICE_MODE_BACKUPMODE_TYPE_U16 (0=Off, 1=FullBackup, 2=PvPoint, 3=PvPointComfort, 4=BackupSupport)
+	InsulationWarningThreshold *float64 // ISO_RESISTANCE_WARNINGTHRESHOLD_F32 (Ohms)
+	InsulationWarningEnabled   *bool    // ISO_MODE_WARNING_U16 != 0
 }
 
 // InternalCommandStatus holds operational states from authenticated /api/commands/* endpoints.
 type InternalCommandStatus struct {
-	CloudMQTTConnected       *bool    // GetCloudConnectionStatus.resultData.mqttConnected
-	NightPreservationSoC     *float64 // GetNightPreservationLimit.resultData.socMinValue / 100 (0..1)
-	InverterStandby          *bool    // StandbyState.resultData.standby
+	CloudMQTTConnected   *bool    // GetCloudConnectionStatus.resultData.mqttConnected
+	NightPreservationSoC *float64 // GetNightPreservationLimit.resultData.socMinValue / 100 (0..1)
+	InverterStandby      *bool    // StandbyState.resultData.standby
 }
 
 type internalCachedStatus struct {
@@ -66,29 +63,16 @@ type internalCachedStatus struct {
 	UpdateRunning    *bool
 }
 
-type internalCachedCommands struct {
-	Status InternalCommandStatus
-}
-
 func (c *Client) fetchInternalDevices(ctx context.Context) ([]InternalDeviceStatus, error) {
-	body, statusCode, err := c.doGet(ctx, pathInternalStatusDevices)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalStatusDevices, statusCode)
-	}
-	var raw []struct {
+	type rawDevice struct {
 		ID            string  `json:"id"`
 		Type          string  `json:"type"`
 		Status        float64 `json:"status"`
 		StatusMessage string  `json:"statusMessage"`
 	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalStatusDevices, err)
+	raw, err := getInternalJSON[[]rawDevice](ctx, c, pathInternalStatusDevices, false, true)
+	if err != nil {
+		return nil, err
 	}
 	out := make([]InternalDeviceStatus, 0, len(raw))
 	for _, r := range raw {
@@ -103,54 +87,76 @@ func (c *Client) fetchInternalDevices(ctx context.Context) ([]InternalDeviceStat
 }
 
 func (c *Client) getInternalCachedStatus(ctx context.Context) (*internalCachedStatus, map[string]error) {
-	c.statusMu.Lock()
-	if c.statusCached != nil && time.Since(c.statusAt) < c.configCacheTTL {
-		cp := cloneCachedStatus(c.statusCached)
-		c.statusMu.Unlock()
-		return cp, nil
+	if cached, ok := c.statusCache.get(c.configCacheTTL); ok {
+		return cloneCachedStatus(cached), nil
 	}
-	c.statusMu.Unlock()
-
-	verMap, verErr := c.fetchInternalVersion(ctx)
-	netIfs, netErr := c.fetchInternalNetwork(ctx)
-	updRun, comErr := c.fetchInternalCommonStatus(ctx)
 
 	errs := make(map[string]error)
 	res := &internalCachedStatus{}
 	anyData := false
 
-	if verErr != nil {
-		if !errors.Is(verErr, errOptionalEndpointSkipped) {
-			errs["internal_version"] = verErr
+	// 1. /api/status/version
+	type rawVersion struct {
+		SWRevisions map[string]string `json:"swrevisions"`
+	}
+	if raw, err := getInternalJSON[rawVersion](ctx, c, pathInternalStatusVersion, false, true); err != nil {
+		if !errors.Is(err, errOptionalEndpointSkipped) {
+			errs["internal_version"] = err
 		}
-	} else if len(verMap) > 0 {
-		res.FirmwareVersions = verMap
+	} else {
+		verMap := make(map[string]string, len(raw.SWRevisions))
+		for comp, ver := range raw.SWRevisions {
+			comp, ver = strings.TrimSpace(comp), strings.TrimSpace(ver)
+			if comp != "" && ver != "" {
+				verMap[comp] = ver
+			}
+		}
+		if len(verMap) > 0 {
+			res.FirmwareVersions = verMap
+			anyData = true
+		}
+	}
+
+	// 2. /api/status/network
+	type rawNetEntry struct {
+		Network struct {
+			InterfaceMode string `json:"interface_mode"`
+			Status        string `json:"status"`
+		} `json:"network"`
+	}
+	if raw, err := getInternalJSON[map[string]rawNetEntry](ctx, c, pathInternalStatusNetwork, false, true); err != nil {
+		if !errors.Is(err, errOptionalEndpointSkipped) {
+			errs["internal_network"] = err
+		}
+	} else if len(raw) > 0 {
+		ifs := make([]InternalNetworkInterface, 0, len(raw))
+		for _, name := range sortedKeys(raw) {
+			n := raw[name].Network
+			ifs = append(ifs, InternalNetworkInterface{
+				Name:      name,
+				Mode:      strings.TrimSpace(n.InterfaceMode),
+				Connected: strings.EqualFold(strings.TrimSpace(n.Status), "connected"),
+			})
+		}
+		res.NetworkIfs = ifs
 		anyData = true
 	}
 
-	if netErr != nil {
-		if !errors.Is(netErr, errOptionalEndpointSkipped) {
-			errs["internal_network"] = netErr
-		}
-	} else if len(netIfs) > 0 {
-		res.NetworkIfs = netIfs
-		anyData = true
+	// 3. /api/status/common
+	type rawCommon struct {
+		UpdateRunning *bool `json:"updateRunning"`
 	}
-
-	if comErr != nil {
-		if !errors.Is(comErr, errOptionalEndpointSkipped) {
-			errs["internal_common"] = comErr
+	if raw, err := getInternalJSON[rawCommon](ctx, c, pathInternalStatusCommon, false, true); err != nil {
+		if !errors.Is(err, errOptionalEndpointSkipped) {
+			errs["internal_common"] = err
 		}
-	} else if updRun != nil {
-		res.UpdateRunning = updRun
+	} else if raw.UpdateRunning != nil {
+		res.UpdateRunning = raw.UpdateRunning
 		anyData = true
 	}
 
 	if anyData {
-		c.statusMu.Lock()
-		c.statusCached = res
-		c.statusAt = time.Now()
-		c.statusMu.Unlock()
+		c.statusCache.set(res)
 		return cloneCachedStatus(res), errs
 	}
 	return nil, errs
@@ -178,135 +184,12 @@ func cloneCachedStatus(s *internalCachedStatus) *internalCachedStatus {
 	return cp
 }
 
-func (c *Client) fetchInternalVersion(ctx context.Context) (map[string]string, error) {
-	body, statusCode, err := c.doGet(ctx, pathInternalStatusVersion)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalStatusVersion, statusCode)
-	}
-	var raw struct {
-		SWRevisions map[string]string `json:"swrevisions"`
-	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalStatusVersion, err)
-	}
-	out := make(map[string]string, len(raw.SWRevisions))
-	for comp, ver := range raw.SWRevisions {
-		comp = strings.TrimSpace(comp)
-		ver = strings.TrimSpace(ver)
-		if comp != "" && ver != "" {
-			out[comp] = ver
-		}
-	}
-	return out, nil
-}
-
-func (c *Client) fetchInternalNetwork(ctx context.Context) ([]InternalNetworkInterface, error) {
-	body, statusCode, err := c.doGet(ctx, pathInternalStatusNetwork)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalStatusNetwork, statusCode)
-	}
-	var raw map[string]struct {
-		Network struct {
-			InterfaceMode string `json:"interface_mode"`
-			Status        string `json:"status"`
-		} `json:"network"`
-	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalStatusNetwork, err)
-	}
-	out := make([]InternalNetworkInterface, 0, len(raw))
-	for _, name := range sortedKeys(raw) {
-		entry := raw[name]
-		out = append(out, InternalNetworkInterface{
-			Name:      name,
-			Mode:      strings.TrimSpace(entry.Network.InterfaceMode),
-			Connected: strings.EqualFold(strings.TrimSpace(entry.Network.Status), "connected"),
-		})
-	}
-	return out, nil
-}
-
-func (c *Client) fetchInternalCommonStatus(ctx context.Context) (*bool, error) {
-	body, statusCode, err := c.doGet(ctx, pathInternalStatusCommon)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalStatusCommon, statusCode)
-	}
-	var raw struct {
-		UpdateRunning *bool `json:"updateRunning"`
-	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalStatusCommon, err)
-	}
-	return raw.UpdateRunning, nil
-}
-
 func (c *Client) getInternalPowerUnitConfig(ctx context.Context) (*InternalPowerUnitConfig, error) {
-	c.powerUnitMu.Lock()
-	if c.powerUnit != nil && time.Since(c.powerUnitAt) < c.configCacheTTL {
-		cp := clonePowerUnitConfig(c.powerUnit)
-		c.powerUnitMu.Unlock()
-		return cp, nil
-	}
-	c.powerUnitMu.Unlock()
-
-	cfg, err := c.fetchInternalPowerUnitConfig(ctx)
-	if err != nil {
-		return nil, err
+	if cached, ok := c.powerUnitCache.get(c.configCacheTTL); ok {
+		return clonePowerUnitConfig(cached), nil
 	}
 
-	c.powerUnitMu.Lock()
-	c.powerUnit = cfg
-	c.powerUnitAt = time.Now()
-	c.powerUnitMu.Unlock()
-	return clonePowerUnitConfig(cfg), nil
-}
-
-func clonePowerUnitConfig(p *InternalPowerUnitConfig) *InternalPowerUnitConfig {
-	if p == nil {
-		return nil
-	}
-	cp := *p
-	if len(p.MPPTs) > 0 {
-		cp.MPPTs = make([]InternalMPPTConfig, len(p.MPPTs))
-		copy(cp.MPPTs, p.MPPTs)
-	}
-	return &cp
-}
-
-func (c *Client) fetchInternalPowerUnitConfig(ctx context.Context) (*InternalPowerUnitConfig, error) {
-	body, statusCode, err := c.doGetDigest(ctx, pathInternalPowerUnit)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode == http.StatusUnauthorized {
-		return nil, fmt.Errorf("%s: %w", pathInternalPowerUnit, ErrInternalAPIUnauthorized)
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalPowerUnit, statusCode)
-	}
-
-	var raw struct {
+	type rawPowerUnit struct {
 		BackupPower struct {
 			BackupModeType *float64 `json:"DEVICE_MODE_BACKUPMODE_TYPE_U16"`
 		} `json:"backuppower"`
@@ -316,8 +199,9 @@ func (c *Client) fetchInternalPowerUnitConfig(ctx context.Context) (*InternalPow
 		} `json:"isowarning"`
 		MPPT map[string]json.RawMessage `json:"mppt"`
 	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalPowerUnit, err)
+	raw, err := getInternalJSON[rawPowerUnit](ctx, c, pathInternalPowerUnit, true, true)
+	if err != nil {
+		return nil, err
 	}
 
 	out := &InternalPowerUnitConfig{
@@ -360,7 +244,20 @@ func (c *Client) fetchInternalPowerUnitConfig(ctx context.Context) (*InternalPow
 		}
 	}
 
-	return out, nil
+	c.powerUnitCache.set(out)
+	return clonePowerUnitConfig(out), nil
+}
+
+func clonePowerUnitConfig(p *InternalPowerUnitConfig) *InternalPowerUnitConfig {
+	if p == nil {
+		return nil
+	}
+	cp := *p
+	if len(p.MPPTs) > 0 {
+		cp.MPPTs = make([]InternalMPPTConfig, len(p.MPPTs))
+		copy(cp.MPPTs, p.MPPTs)
+	}
+	return &cp
 }
 
 func extractJSONFloat(m map[string]any, key string) (float64, bool) {
@@ -373,144 +270,68 @@ func extractJSONFloat(m map[string]any, key string) (float64, bool) {
 }
 
 func (c *Client) getInternalCommands(ctx context.Context) (*InternalCommandStatus, map[string]error) {
-	c.cmdMu.Lock()
-	if c.cmdCached != nil && time.Since(c.cmdAt) < c.configCacheTTL {
-		st := c.cmdCached.Status
-		c.cmdMu.Unlock()
-		return &st, nil
+	if cached, ok := c.cmdCache.get(c.configCacheTTL); ok {
+		cp := *cached
+		return &cp, nil
 	}
-	c.cmdMu.Unlock()
-
-	mqttConn, cloudErr := c.fetchInternalCloudStatus(ctx)
-	nightSoC, nightErr := c.fetchInternalNightPreservationLimit(ctx)
-	standby, stbyErr := c.fetchInternalStandbyState(ctx)
 
 	errs := make(map[string]error)
 	st := InternalCommandStatus{}
 	anyData := false
 
-	if cloudErr != nil {
-		if !errors.Is(cloudErr, errOptionalEndpointSkipped) {
-			errs["internal_cloud_status"] = cloudErr
-		}
-	} else if mqttConn != nil {
-		st.CloudMQTTConnected = mqttConn
-		anyData = true
-	}
-
-	if nightErr != nil {
-		if !errors.Is(nightErr, errOptionalEndpointSkipped) {
-			errs["internal_night_preservation"] = nightErr
-		}
-	} else if nightSoC != nil {
-		st.NightPreservationSoC = nightSoC
-		anyData = true
-	}
-
-	if stbyErr != nil {
-		if !errors.Is(stbyErr, errOptionalEndpointSkipped) {
-			errs["internal_standby_state"] = stbyErr
-		}
-	} else if standby != nil {
-		st.InverterStandby = standby
-		anyData = true
-	}
-
-	if anyData {
-		c.cmdMu.Lock()
-		c.cmdCached = &internalCachedCommands{Status: st}
-		c.cmdAt = time.Now()
-		c.cmdMu.Unlock()
-		cp := st
-		return &cp, errs
-	}
-	return nil, errs
-}
-
-func (c *Client) fetchInternalCloudStatus(ctx context.Context) (*bool, error) {
-	body, statusCode, err := c.doGetDigest(ctx, pathInternalCmdCloudStatus)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode == http.StatusUnauthorized {
-		return nil, fmt.Errorf("%s: %w", pathInternalCmdCloudStatus, ErrInternalAPIUnauthorized)
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalCmdCloudStatus, statusCode)
-	}
-	var raw struct {
+	// 1. GetCloudConnectionStatus
+	type rawCloud struct {
 		Success    bool `json:"success"`
 		ResultData struct {
 			MQTTConnected *bool `json:"mqttConnected"`
 		} `json:"resultData"`
 	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalCmdCloudStatus, err)
+	if raw, err := getInternalJSON[rawCloud](ctx, c, pathInternalCmdCloudStatus, true, true); err != nil {
+		if !errors.Is(err, errOptionalEndpointSkipped) {
+			errs["internal_cloud_status"] = err
+		}
+	} else if raw.Success && raw.ResultData.MQTTConnected != nil {
+		st.CloudMQTTConnected = raw.ResultData.MQTTConnected
+		anyData = true
 	}
-	if !raw.Success {
-		return nil, nil
-	}
-	return raw.ResultData.MQTTConnected, nil
-}
 
-func (c *Client) fetchInternalNightPreservationLimit(ctx context.Context) (*float64, error) {
-	body, statusCode, err := c.doGetDigest(ctx, pathInternalCmdNightLimit)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode == http.StatusUnauthorized {
-		return nil, fmt.Errorf("%s: %w", pathInternalCmdNightLimit, ErrInternalAPIUnauthorized)
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalCmdNightLimit, statusCode)
-	}
-	var raw struct {
+	// 2. GetNightPreservationLimit
+	type rawNight struct {
 		Success    bool `json:"success"`
 		ResultData struct {
 			SoCMinValue *float64 `json:"socMinValue"`
 		} `json:"resultData"`
 	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalCmdNightLimit, err)
+	if raw, err := getInternalJSON[rawNight](ctx, c, pathInternalCmdNightLimit, true, true); err != nil {
+		if !errors.Is(err, errOptionalEndpointSkipped) {
+			errs["internal_night_preservation"] = err
+		}
+	} else if raw.Success && raw.ResultData.SoCMinValue != nil {
+		ratio := *raw.ResultData.SoCMinValue / 100.0
+		st.NightPreservationSoC = &ratio
+		anyData = true
 	}
-	if !raw.Success || raw.ResultData.SoCMinValue == nil {
-		return nil, nil
-	}
-	ratio := *raw.ResultData.SoCMinValue / 100.0
-	return &ratio, nil
-}
 
-func (c *Client) fetchInternalStandbyState(ctx context.Context) (*bool, error) {
-	body, statusCode, err := c.doGetDigest(ctx, pathInternalCmdStandby)
-	if err != nil {
-		return nil, err
-	}
-	if statusCode == http.StatusNotFound || statusCode == http.StatusForbidden {
-		return nil, errOptionalEndpointSkipped
-	}
-	if statusCode == http.StatusUnauthorized {
-		return nil, fmt.Errorf("%s: %w", pathInternalCmdStandby, ErrInternalAPIUnauthorized)
-	}
-	if statusCode != http.StatusOK {
-		return nil, fmt.Errorf("GET %s: unexpected HTTP status %d", pathInternalCmdStandby, statusCode)
-	}
-	var raw struct {
+	// 3. StandbyState
+	type rawStandby struct {
 		Success    bool `json:"success"`
 		ResultData struct {
 			Standby *bool `json:"standby"`
 		} `json:"resultData"`
 	}
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", pathInternalCmdStandby, err)
+	if raw, err := getInternalJSON[rawStandby](ctx, c, pathInternalCmdStandby, true, true); err != nil {
+		if !errors.Is(err, errOptionalEndpointSkipped) {
+			errs["internal_standby_state"] = err
+		}
+	} else if raw.Success && raw.ResultData.Standby != nil {
+		st.InverterStandby = raw.ResultData.Standby
+		anyData = true
 	}
-	if !raw.Success {
-		return nil, nil
+
+	if anyData {
+		c.cmdCache.set(&st)
+		cp := st
+		return &cp, errs
 	}
-	return raw.ResultData.Standby, nil
+	return nil, errs
 }
