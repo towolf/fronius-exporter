@@ -3,6 +3,7 @@ package collector
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -720,57 +721,100 @@ func TestInternalBatteryConfigMetricsAndFallback(t *testing.T) {
 
 func TestSitePowerFlowBreakdown(t *testing.T) {
 	cases := []struct {
-		name                                                    string
-		pv, grid, akku, load                                    float64
-		wantConsumed, wantFromBat, wantToBat, wantToGrid, wantFromGrid float64
+		name                                                                          string
+		pv, grid, akku, load                                                          float64
+		wantConsumed, wantFromBat, wantToBat, wantGridToBat, wantToGrid, wantFromGrid float64
 	}{
 		{
-			name:         "sunny surplus with inverter DC-AC loss",
-			pv:           5000,
-			grid:         -1800, // exporting 1800 W
-			akku:         -2000, // charging 2000 W
-			load:         -1155, // AC load 1155 W (45 W inverter loss)
-			wantConsumed: 1155,  // AC-congruent with load!
-			wantFromBat:  0,
-			wantToBat:    2000,
-			wantToGrid:   1800,
-			wantFromGrid: 0,
+			name:          "sunny surplus with inverter DC-AC loss",
+			pv:            5000,
+			grid:          -1800, // exporting 1800 W
+			akku:          -2000, // charging 2000 W
+			load:          -1155, // AC load 1155 W (45 W inverter loss)
+			wantConsumed:  1155,  // AC-congruent with load!
+			wantFromBat:   0,
+			wantToBat:     2000,
+			wantGridToBat: 0,
+			wantToGrid:    1800,
+			wantFromGrid:  0,
 		},
 		{
-			name:         "cloudy PV plus battery discharge",
-			pv:           300,
-			grid:         0,
-			akku:         400,  // discharging 400 W DC
-			load:         -655, // AC load 655 W (45 W loss)
-			wantConsumed: 255,
-			wantFromBat:  400, // consumed + from_battery == 655 == load
-			wantToBat:    0,
-			wantToGrid:   0,
-			wantFromGrid: 0,
+			name:          "cloudy PV plus battery discharge",
+			pv:            300,
+			grid:          0,
+			akku:          400,  // discharging 400 W DC
+			load:          -655, // AC load 655 W (45 W loss)
+			wantConsumed:  255,
+			wantFromBat:   400, // consumed + from_battery == 655 == load
+			wantToBat:     0,
+			wantGridToBat: 0,
+			wantToGrid:    0,
+			wantFromGrid:  0,
 		},
 		{
-			name:         "night battery only with DC-AC loss",
-			pv:           0,
-			grid:         0,
-			akku:         500,  // discharging 500 W DC
-			load:         -460, // AC load 460 W (40 W loss)
-			wantConsumed: 0,
-			wantFromBat:  460, // AC-congruent with load!
-			wantToBat:    0,
-			wantToGrid:   0,
-			wantFromGrid: 0,
+			name:          "night battery only with DC-AC loss",
+			pv:            0,
+			grid:          0,
+			akku:          500,  // discharging 500 W DC
+			load:          -460, // AC load 460 W (40 W loss)
+			wantConsumed:  0,
+			wantFromBat:   460, // AC-congruent with load!
+			wantToBat:     0,
+			wantGridToBat: 0,
+			wantToGrid:    0,
+			wantFromGrid:  0,
 		},
 		{
-			name:         "night heavy load battery plus grid import",
-			pv:           0,
-			grid:         1500,  // importing 1500 W
-			akku:         5000,  // discharging 5000 W DC
-			load:         -6400, // AC load 6400 W
-			wantConsumed: 0,
-			wantFromBat:  4900, // 4900 + 1500 == 6400 == load
-			wantToBat:    0,
-			wantToGrid:   0,
-			wantFromGrid: 1500,
+			name:          "night heavy load battery plus grid import",
+			pv:            0,
+			grid:          1500,  // importing 1500 W
+			akku:          5000,  // discharging 5000 W DC
+			load:          -6400, // AC load 6400 W
+			wantConsumed:  0,
+			wantFromBat:   4900, // 4900 + 1500 == 6400 == load
+			wantToBat:     0,
+			wantGridToBat: 0,
+			wantToGrid:    0,
+			wantFromGrid:  1500,
+		},
+		{
+			name:          "forced night grid-to-battery recharge with AC-DC loss",
+			pv:            0,
+			grid:          649.1,   // importing 649.1 W AC (147.6625 W house + 501.4375 W inverter AC input)
+			akku:          -458.09, // charging 458.09 W DC (~43.35 W AC-DC conversion loss)
+			load:          -147.6625,
+			wantConsumed:  0,
+			wantFromBat:   0,
+			wantToBat:     0,        // no solar PV charging
+			wantGridToBat: 501.4375, // from_grid + grid_to_battery == 649.1 == gridImport
+			wantToGrid:    0,
+			wantFromGrid:  147.6625, // AC-congruent with load!
+		},
+		{
+			name:          "mixed low PV plus grid-to-battery recharge",
+			pv:            300,
+			grid:          440,  // 200 W house + 240 W inverter AC input
+			akku:          -500, // 300 W PV + 200 W DC from grid (40 W AC-DC loss)
+			load:          -200,
+			wantConsumed:  0,
+			wantFromBat:   0,
+			wantToBat:     300, // PV -> battery
+			wantGridToBat: 240, // Grid -> battery (AC side)
+			wantToGrid:    0,
+			wantFromGrid:  200, // Grid -> home == load
+		},
+		{
+			name:          "PV charging plus partial grid import for house load",
+			pv:            800,
+			grid:          230,  // grid covers deficit of house load while inverter outputs +270 W AC
+			akku:          -500, // battery charged purely from PV
+			load:          -500,
+			wantConsumed:  270, // 270 + 230 == 500 == load
+			wantFromBat:   0,
+			wantToBat:     500,
+			wantGridToBat: 0,
+			wantToGrid:    0,
+			wantFromGrid:  230,
 		},
 	}
 
@@ -799,16 +843,17 @@ func TestSitePowerFlowBreakdown(t *testing.T) {
 				t.Fatalf("Gather failed: %v", err)
 			}
 			want := map[string]float64{
-				"pv":           tc.pv,
-				"load":         -tc.load,
-				"consumed":     tc.wantConsumed,
-				"from_battery": tc.wantFromBat,
-				"to_battery":   tc.wantToBat,
-				"to_grid":      tc.wantToGrid,
-				"from_grid":    tc.wantFromGrid,
+				"pv":              tc.pv,
+				"load":            -tc.load,
+				"consumed":        tc.wantConsumed,
+				"from_battery":    tc.wantFromBat,
+				"to_battery":      tc.wantToBat,
+				"grid_to_battery": tc.wantGridToBat,
+				"to_grid":         tc.wantToGrid,
+				"from_grid":       tc.wantFromGrid,
 			}
 			for flow, w := range want {
-				if v, ok := findMetricValue(t, families, "fronius_site_power_flow_watts", map[string]string{"flow": flow}); !ok || v != w {
+				if v, ok := findMetricValue(t, families, "fronius_site_power_flow_watts", map[string]string{"flow": flow}); !ok || math.Abs(v-w) > 1e-9 {
 					t.Errorf("flow=%s got %v (ok=%v), want %v", flow, v, ok, w)
 				}
 			}

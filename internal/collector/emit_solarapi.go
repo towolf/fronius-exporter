@@ -158,8 +158,11 @@ func (c *Collector) emitSolarAPI(ch chan<- prometheus.Metric, snap *solarapi.Sna
 }
 
 // emitSitePowerFlows emits non-negative, AC-congruent site power flow breakdown series
-// (pv, load, consumed, from_battery, to_battery, to_grid, from_grid) so stacked energy-balance
-// charts in Grafana and the TV screensaver can query clean single-metric selectors.
+// (pv, load, consumed, from_battery, to_battery, grid_to_battery, to_grid, from_grid)
+// so stacked energy-balance charts in Grafana and the TV screensaver can query clean
+// single-metric selectors. When the inverter draws AC from the grid to charge the battery
+// (batCharge > 0 and gridImport > load), the excess grid import is split into grid_to_battery,
+// from_grid is capped to household load, and to_battery reflects only PV-to-battery charging.
 func (c *Collector) emitSitePowerFlows(ch chan<- prometheus.Metric, s solarapi.PowerFlowSite) {
 	if s.PowerPV == nil && s.PowerGrid == nil && s.PowerAkku == nil && s.PowerLoad == nil {
 		return
@@ -180,22 +183,32 @@ func (c *Collector) emitSitePowerFlows(ch chan<- prometheus.Metric, s solarapi.P
 	batDischargeDC := math.Max(0, akku)
 	batCharge := math.Max(0, -akku)
 
+	gridToBattery := 0.0
+	fromGrid := gridImport
+	toBattery := batCharge
+	if batCharge > 0 && gridImport > load {
+		gridToBattery = gridImport - load
+		fromGrid = load
+		toBattery = math.Min(batCharge, pv)
+	}
+
 	consumed := 0.0
 	if pv > 0 {
-		consumed = math.Min(pv, math.Max(0, load-gridImport-batDischargeDC))
+		consumed = math.Min(pv, math.Max(0, load-fromGrid-batDischargeDC))
 	}
 	fromBattery := 0.0
 	if batDischargeDC > 0 {
-		fromBattery = math.Min(batDischargeDC, math.Max(0, load-gridImport-consumed))
+		fromBattery = math.Min(batDischargeDC, math.Max(0, load-fromGrid-consumed))
 	}
 
 	emitGauge(ch, c.sitePowerFlow, &pv, "pv")
 	emitGauge(ch, c.sitePowerFlow, &load, "load")
 	emitGauge(ch, c.sitePowerFlow, &consumed, "consumed")
 	emitGauge(ch, c.sitePowerFlow, &fromBattery, "from_battery")
-	emitGauge(ch, c.sitePowerFlow, &batCharge, "to_battery")
+	emitGauge(ch, c.sitePowerFlow, &toBattery, "to_battery")
+	emitGauge(ch, c.sitePowerFlow, &gridToBattery, "grid_to_battery")
 	emitGauge(ch, c.sitePowerFlow, &gridExport, "to_grid")
-	emitGauge(ch, c.sitePowerFlow, &gridImport, "from_grid")
+	emitGauge(ch, c.sitePowerFlow, &fromGrid, "from_grid")
 }
 
 // emitSiteLoadPerPhase computes and emits fronius_site_power_load_phase_watts{phase="L1|L2|L3"}
