@@ -1152,6 +1152,21 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "MPPT Yield"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Grid Import"
             },
             "properties": [
@@ -1257,6 +1272,16 @@
           "instant": true,
           "legendFormat": "AC Yield",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(fronius_mppt_energy_watthours_total{module=~\"1|2\"}[$__range])) / 1000",
+          "instant": true,
+          "legendFormat": "MPPT Yield",
+          "refId": "F"
         },
         {
           "datasource": {
