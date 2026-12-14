@@ -29,6 +29,7 @@ func New(opts Options) *Collector {
 		invLabelID:          opts.InverterLabelID,
 		logger:              opts.Logger,
 		errCounters:         make(map[errKey]float64),
+		lastCounters:        make(map[counterKey]float64),
 		knownEvents:         make(map[eventKey]struct{}),
 		seenEventUUIDs:      make(map[string]struct{}),
 		eventOccurrencesMap: make(map[eventKey]float64),

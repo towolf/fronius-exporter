@@ -32,7 +32,7 @@ func (c *Collector) emitModbusInverter(
 	// Prefer 64-bit Model 122 ActWh > Solar API float64 TOTAL_ENERGY > Model 113 float32 WH.
 	if ext := inv.ExtendedStatus; ext != nil {
 		if ext.ActiveEnergyWh != nil && *ext.ActiveEnergyWh >= 0 {
-			emitCounter(ch, c.invEnergyTotal, ext.ActiveEnergyWh, invID)
+			c.emitCounter(ch, c.invEnergyTotal, ext.ActiveEnergyWh, invID)
 			state.invEnergyEmitted[invID] = true
 		}
 		emitUint16(ch, c.invConnectionStatus, ext.PVConn, invID, "pv")
@@ -70,10 +70,10 @@ func (c *Collector) emitModbusInverter(
 				}
 			}
 			if solarTotal != nil && *solarTotal >= 0 {
-				emitCounter(ch, c.invEnergyTotal, solarTotal, invID)
+				c.emitCounter(ch, c.invEnergyTotal, solarTotal, invID)
 				state.invEnergyEmitted[invID] = true
 			} else if m.EnergyTotalWh != nil && *m.EnergyTotalWh >= 0 {
-				emitCounter(ch, c.invEnergyTotal, m.EnergyTotalWh, invID)
+				c.emitCounter(ch, c.invEnergyTotal, m.EnergyTotalWh, invID)
 				state.invEnergyEmitted[invID] = true
 			}
 		}
@@ -122,7 +122,7 @@ func (c *Collector) emitModbusInverter(
 			emitGauge(ch, c.mpptVoltage, mod.VoltageV, invID, modNum, modName)
 			emitGauge(ch, c.mpptCurrent, mod.CurrentA, invID, modNum, modName)
 			emitGauge(ch, c.mpptPower, mod.PowerW, invID, modNum, modName)
-			emitCounter(ch, c.mpptEnergyTotal, mod.EnergyWh, invID, modNum, modName)
+			c.emitCounter(ch, c.mpptEnergyTotal, mod.EnergyWh, invID, modNum, modName)
 			emitUint16(ch, c.mpptState, mod.State, invID, modNum, modName)
 			emitGauge(ch, c.mpptTemperature, mod.Temperature, invID, modNum, modName)
 			emitUint32(ch, c.mpptEvents, mod.Events, invID, modNum, modName)
@@ -211,23 +211,23 @@ func (c *Collector) emitModbusMeter(ch chan<- prometheus.Metric, md *modbusclien
 
 	emitGauge(ch, c.meterFrequency, m.Frequency, meterID)
 
-	emitCounter(ch, c.meterEnergyImportTotal, m.EnergyImportWh, meterID)
-	emitCounter(ch, c.meterEnergyImportPhase, m.EnergyImportWhL1, meterID, "L1")
-	emitCounter(ch, c.meterEnergyImportPhase, m.EnergyImportWhL2, meterID, "L2")
-	emitCounter(ch, c.meterEnergyImportPhase, m.EnergyImportWhL3, meterID, "L3")
+	c.emitCounter(ch, c.meterEnergyImportTotal, m.EnergyImportWh, meterID)
+	c.emitCounter(ch, c.meterEnergyImportPhase, m.EnergyImportWhL1, meterID, "L1")
+	c.emitCounter(ch, c.meterEnergyImportPhase, m.EnergyImportWhL2, meterID, "L2")
+	c.emitCounter(ch, c.meterEnergyImportPhase, m.EnergyImportWhL3, meterID, "L3")
 
-	emitCounter(ch, c.meterEnergyExportTotal, m.EnergyExportWh, meterID)
-	emitCounter(ch, c.meterEnergyExportPhase, m.EnergyExportWhL1, meterID, "L1")
-	emitCounter(ch, c.meterEnergyExportPhase, m.EnergyExportWhL2, meterID, "L2")
-	emitCounter(ch, c.meterEnergyExportPhase, m.EnergyExportWhL3, meterID, "L3")
+	c.emitCounter(ch, c.meterEnergyExportTotal, m.EnergyExportWh, meterID)
+	c.emitCounter(ch, c.meterEnergyExportPhase, m.EnergyExportWhL1, meterID, "L1")
+	c.emitCounter(ch, c.meterEnergyExportPhase, m.EnergyExportWhL2, meterID, "L2")
+	c.emitCounter(ch, c.meterEnergyExportPhase, m.EnergyExportWhL3, meterID, "L3")
 
-	emitCounter(ch, c.meterEnergyImportApparent, m.EnergyImportVAh, meterID)
-	emitCounter(ch, c.meterEnergyExportApparent, m.EnergyExportVAh, meterID)
+	c.emitCounter(ch, c.meterEnergyImportApparent, m.EnergyImportVAh, meterID)
+	c.emitCounter(ch, c.meterEnergyExportApparent, m.EnergyExportVAh, meterID)
 
-	emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveImpQ1, meterID, "import_q1")
-	emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveImpQ2, meterID, "import_q2")
-	emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveExpQ3, meterID, "export_q3")
-	emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveExpQ4, meterID, "export_q4")
+	c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveImpQ1, meterID, "import_q1")
+	c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveImpQ2, meterID, "import_q2")
+	c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveExpQ3, meterID, "export_q3")
+	c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveExpQ4, meterID, "export_q4")
 
 	emitUint32(ch, c.meterEvents, m.Events, meterID)
 }

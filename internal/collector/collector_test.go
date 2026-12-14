@@ -860,3 +860,86 @@ func TestSitePowerFlowBreakdown(t *testing.T) {
 		})
 	}
 }
+
+func TestCounterMonotonicGuard(t *testing.T) {
+	mb := &fakeModbus{snap: sampleModbusSnapshot()}
+	// Set realistic starting counter values.
+	mb.snap.Meters[0].Meter.EnergyImportWh = ptrF(83959)
+	mb.snap.Meters[0].Meter.EnergyExportWh = ptrF(838)
+	mb.snap.Inverter.ExtendedStatus.ActiveEnergyWh = ptrF(18993)
+
+	col := New(Options{
+		Modbus: mb,
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+
+	// Scrape 1: baseline values emitted.
+	f1, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather 1 failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, f1, "fronius_meter_energy_import_watthours_total", map[string]string{"meter": "0"}); !ok || v != 83959 {
+		t.Fatalf("scrape 1 import = %v (ok=%v), want 83959", v, ok)
+	}
+	if v, ok := findMetricValue(t, f1, "fronius_meter_energy_export_watthours_total", map[string]string{"meter": "0"}); !ok || v != 838 {
+		t.Fatalf("scrape 1 export = %v (ok=%v), want 838", v, ok)
+	}
+	if v, ok := findMetricValue(t, f1, "fronius_inverter_energy_watthours_total", map[string]string{"inverter": "1"}); !ok || v != 18993 {
+		t.Fatalf("scrape 1 inv energy = %v (ok=%v), want 18993", v, ok)
+	}
+
+	// Scrape 2: simulate GEN24 meter zero-glitch, inverter minor backward dip, and MPPT 1 drop while MPPT 2 advances.
+	mb.snap.Meters[0].Meter.PowerActiveTotal = ptrF(17.5)
+	mb.snap.Meters[0].Meter.EnergyImportWh = ptrF(0)
+	mb.snap.Meters[0].Meter.EnergyExportWh = ptrF(0)
+	mb.snap.Inverter.ExtendedStatus.ActiveEnergyWh = ptrF(18980)
+	mb.snap.Inverter.MPPT.Modules[0].EnergyWh = ptrF(0)       // MPPT 1 drops to 0 -> suppress
+	mb.snap.Inverter.MPPT.Modules[1].EnergyWh = ptrF(5100300) // MPPT 2 increases -> emit
+
+	f2, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather 2 failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_meter_power_active_total_watts", map[string]string{"meter": "0"}); !ok || v != 17.5 {
+		t.Errorf("scrape 2 meter power = %v (ok=%v), want 17.5", v, ok)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_meter_energy_import_watthours_total", map[string]string{"meter": "0"}); ok {
+		t.Errorf("scrape 2 import drop to 0 should be omitted, got %v", v)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_meter_energy_export_watthours_total", map[string]string{"meter": "0"}); ok {
+		t.Errorf("scrape 2 export drop to 0 should be omitted, got %v", v)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_inverter_energy_watthours_total", map[string]string{"inverter": "1"}); ok {
+		t.Errorf("scrape 2 inverter minor dip should be omitted, got %v", v)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_mppt_energy_watthours_total", map[string]string{"inverter": "1", "module": "1", "name": "MPPT 1"}); ok {
+		t.Errorf("scrape 2 MPPT 1 drop to 0 should be omitted, got %v", v)
+	}
+	if v, ok := findMetricValue(t, f2, "fronius_mppt_energy_watthours_total", map[string]string{"inverter": "1", "module": "2", "name": "MPPT 2"}); !ok || v != 5100300 {
+		t.Errorf("scrape 2 MPPT 2 = %v (ok=%v), want 5100300", v, ok)
+	}
+
+	// Scrape 3: recovery to >= previous high-water mark emits cleanly.
+	mb.snap.Meters[0].Meter.EnergyImportWh = ptrF(83959)
+	mb.snap.Meters[0].Meter.EnergyExportWh = ptrF(839)
+	mb.snap.Inverter.ExtendedStatus.ActiveEnergyWh = ptrF(18994)
+	mb.snap.Inverter.MPPT.Modules[0].EnergyWh = ptrF(6500150)
+
+	f3, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather 3 failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, f3, "fronius_meter_energy_import_watthours_total", map[string]string{"meter": "0"}); !ok || v != 83959 {
+		t.Errorf("scrape 3 import recovery = %v (ok=%v), want 83959", v, ok)
+	}
+	if v, ok := findMetricValue(t, f3, "fronius_meter_energy_export_watthours_total", map[string]string{"meter": "0"}); !ok || v != 839 {
+		t.Errorf("scrape 3 export recovery = %v (ok=%v), want 839", v, ok)
+	}
+	if v, ok := findMetricValue(t, f3, "fronius_inverter_energy_watthours_total", map[string]string{"inverter": "1"}); !ok || v != 18994 {
+		t.Errorf("scrape 3 inv energy recovery = %v (ok=%v), want 18994", v, ok)
+	}
+	if v, ok := findMetricValue(t, f3, "fronius_mppt_energy_watthours_total", map[string]string{"inverter": "1", "module": "1", "name": "MPPT 1"}); !ok || v != 6500150 {
+		t.Errorf("scrape 3 MPPT 1 recovery = %v (ok=%v), want 6500150", v, ok)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,9 +51,10 @@ type Collector struct {
 	invLabelID     string
 	logger         *slog.Logger
 
-	scrapeMu    sync.Mutex
-	errMu       sync.Mutex
-	errCounters map[errKey]float64
+	scrapeMu     sync.Mutex
+	errMu        sync.Mutex
+	errCounters  map[errKey]float64
+	lastCounters map[counterKey]float64
 
 	descs []*prometheus.Desc
 
@@ -232,6 +234,11 @@ type errKey struct {
 	component string
 }
 
+type counterKey struct {
+	desc   *prometheus.Desc
+	labels string
+}
+
 type scrapeState struct {
 	modbusInverterIDs     map[string]bool
 	invEnergyEmitted      map[string]bool
@@ -387,11 +394,23 @@ func emitGauge(ch chan<- prometheus.Metric, desc *prometheus.Desc, val *float64,
 	ch <- prometheus.MustNewConstMetric(desc, prometheus.GaugeValue, *val, labels...)
 }
 
-func emitCounter(ch chan<- prometheus.Metric, desc *prometheus.Desc, val *float64, labels ...string) {
+func (c *Collector) emitCounter(ch chan<- prometheus.Metric, desc *prometheus.Desc, val *float64, labels ...string) {
 	if val == nil || math.IsNaN(*val) || math.IsInf(*val, 0) || *val < 0 {
 		return
 	}
-	ch <- prometheus.MustNewConstMetric(desc, prometheus.CounterValue, *val, labels...)
+	v := *val
+	key := counterKey{desc: desc, labels: strings.Join(labels, "\x00")}
+	if prev, ok := c.lastCounters[key]; ok && v < prev {
+		c.logger.Warn("Suppressing non-monotonic counter drop",
+			"metric", desc.String(),
+			"labels", labels,
+			"value", v,
+			"previous", prev,
+		)
+		return
+	}
+	c.lastCounters[key] = v
+	ch <- prometheus.MustNewConstMetric(desc, prometheus.CounterValue, v, labels...)
 }
 
 func emitRatioPercent(ch chan<- prometheus.Metric, desc *prometheus.Desc, pct *float64, labels ...string) {

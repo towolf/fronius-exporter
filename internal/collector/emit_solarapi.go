@@ -23,7 +23,7 @@ func (c *Collector) emitSolarAPI(ch chan<- prometheus.Metric, snap *solarapi.Sna
 		emitRatioPercent(ch, c.siteSelfConsumpRatio, s.RelSelfConsumption)
 		emitBool(ch, c.siteBackupMode, s.BackupMode)
 		emitBool(ch, c.siteBatteryStandby, s.BatteryStandby)
-		emitCounter(ch, c.siteEnergyTotal, s.EnergyTotal)
+		c.emitCounter(ch, c.siteEnergyTotal, s.EnergyTotal)
 		emitGauge(ch, c.siteEnergyDay, s.EnergyDay)
 		emitGauge(ch, c.siteEnergyYear, s.EnergyYear)
 
@@ -80,7 +80,7 @@ func (c *Collector) emitSolarAPI(ch chan<- prometheus.Metric, snap *solarapi.Sna
 			emitGauge(ch, c.invFrequency, d.FAC.Value, invID)
 			emitGauge(ch, c.invCurrentACTotal, d.IAC.Value, invID)
 			if !state.invEnergyEmitted[invID] {
-				emitCounter(ch, c.invEnergyTotal, d.TotalEnergy.Value, invID)
+				c.emitCounter(ch, c.invEnergyTotal, d.TotalEnergy.Value, invID)
 				state.invEnergyEmitted[invID] = true
 			}
 
@@ -137,10 +137,10 @@ func (c *Collector) emitSolarAPI(ch chan<- prometheus.Metric, snap *solarapi.Sna
 		emitGauge(ch, c.meterVoltageLLPhase, m.VoltageACPhaseToPhase23, meterID, "L2-L3")
 		emitGauge(ch, c.meterVoltageLLPhase, m.VoltageACPhaseToPhase31, meterID, "L3-L1")
 		emitGauge(ch, c.meterFrequency, m.FrequencyPhaseAverage, meterID)
-		emitCounter(ch, c.meterEnergyImportTotal, m.EnergyRealWACSumConsumed, meterID)
-		emitCounter(ch, c.meterEnergyExportTotal, m.EnergyRealWACSumProduced, meterID)
-		emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveVArACSumConsumed, meterID, "consumed")
-		emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveVArACSumProduced, meterID, "produced")
+		c.emitCounter(ch, c.meterEnergyImportTotal, m.EnergyRealWACSumConsumed, meterID)
+		c.emitCounter(ch, c.meterEnergyExportTotal, m.EnergyRealWACSumProduced, meterID)
+		c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveVArACSumConsumed, meterID, "consumed")
+		c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveVArACSumProduced, meterID, "produced")
 	}
 
 	// 5. Ohmpilot (auto-discovered via Solar API).
@@ -149,7 +149,7 @@ func (c *Collector) emitSolarAPI(ch chan<- prometheus.Metric, snap *solarapi.Sna
 		ch <- prometheus.MustNewConstMetric(c.ohmpilotInfo, prometheus.GaugeValue, 1,
 			opID, op.Details.Manufacturer, op.Details.Model, op.Details.Serial, op.Details.Hardware, op.Details.Software)
 		emitGauge(ch, c.ohmpilotPowerActive, op.PowerRealPACSum, opID)
-		emitCounter(ch, c.ohmpilotEnergyConsumed, op.EnergyRealWACSumConsumed, opID)
+		c.emitCounter(ch, c.ohmpilotEnergyConsumed, op.EnergyRealWACSumConsumed, opID)
 		emitGauge(ch, c.ohmpilotTemperature, op.TemperatureChannel1, opID, "1")
 		emitGauge(ch, c.ohmpilotTemperature, op.TemperatureChannel2, opID, "2")
 		emitGauge(ch, c.ohmpilotStateCode, op.CodeOfState, opID)

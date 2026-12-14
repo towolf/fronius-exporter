@@ -32,8 +32,8 @@ func (c *Collector) emitInternalAPI(ch chan<- prometheus.Metric, snap *solarapi.
 		emitGauge(ch, c.storCellTempMax, bms.CellTempMaxC, storID)
 		emitGauge(ch, c.storAmbientTemp, bms.AmbientTempC, storID)
 		emitGauge(ch, c.storEnergyRemaining, bms.RemainingEnergyWh, storID)
-		emitCounter(ch, c.storEnergyCharged, bms.LifetimeChargedWh, storID)
-		emitCounter(ch, c.storEnergyDischarged, bms.LifetimeDischargedWh, storID)
+		c.emitCounter(ch, c.storEnergyCharged, bms.LifetimeChargedWh, storID)
+		c.emitCounter(ch, c.storEnergyDischarged, bms.LifetimeDischargedWh, storID)
 		emitGauge(ch, c.storChargePowerLimit, bms.ChargePowerLimitW, storID)
 		emitGauge(ch, c.storDischargePowerLim, bms.DischargePowerLimitW, storID)
 		emitGauge(ch, c.storStatusBitmask, bms.BatteryStatusMask, storID, "battery")
@@ -58,11 +58,11 @@ func (c *Collector) emitInternalAPI(ch chan<- prometheus.Metric, snap *solarapi.
 			v := cd.FanSpeedRatios[k]
 			emitGauge(ch, c.invFanSpeedRatio, &v, invID, k)
 		}
-		emitCounter(ch, c.invUptimeSeconds, cd.UptimeSeconds, invID)
-		emitCounter(ch, c.invBackupUptimeSeconds, cd.BackupUptimeSeconds, invID)
+		c.emitCounter(ch, c.invUptimeSeconds, cd.UptimeSeconds, invID)
+		c.emitCounter(ch, c.invBackupUptimeSeconds, cd.BackupUptimeSeconds, invID)
 		emitGauge(ch, c.invDCLinkVoltage, cd.DCLinkVoltageV, invID)
-		emitCounter(ch, c.invBatEnergyCharged, cd.BatteryChargedWh, invID)
-		emitCounter(ch, c.invBatEnergyDischarged, cd.BatteryDischargedWh, invID)
+		c.emitCounter(ch, c.invBatEnergyCharged, cd.BatteryChargedWh, invID)
+		c.emitCounter(ch, c.invBatEnergyDischarged, cd.BatteryDischargedWh, invID)
 		emitGauge(ch, c.invSurplusPowerAvail, cd.SurplusPowerAvailable, invID)
 		if !state.invIsoEmitted[invID] && cd.IsolationResistanceOhms != nil {
 			emitGauge(ch, c.invInsulationResistance, cd.IsolationResistanceOhms, invID)
