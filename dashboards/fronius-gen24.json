@@ -1137,7 +1137,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "AC Yield"
+              "options": "PV Yield"
             },
             "properties": [
               {
@@ -1152,7 +1152,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "MPPT Yield"
+              "options": "AC Yield"
             },
             "properties": [
               {
@@ -1204,6 +1204,21 @@
                 "id": "color",
                 "value": {
                   "fixedColor": "light-blue",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Battery Grid-Charged"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "semi-dark-blue",
                   "mode": "fixed"
                 }
               }
@@ -1268,20 +1283,20 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "increase(fronius_site_energy_watthours_total[$__range]) / 1000",
+          "expr": "sum(increase(fronius_mppt_energy_watthours_total{module=~\"1|2\"}[$__range])) / 1000",
           "instant": true,
-          "legendFormat": "AC Yield",
-          "refId": "A"
+          "legendFormat": "PV Yield",
+          "refId": "F"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(fronius_mppt_energy_watthours_total{module=~\"1|2\"}[$__range])) / 1000",
+          "expr": "increase(fronius_site_energy_watthours_total[$__range]) / 1000",
           "instant": true,
-          "legendFormat": "MPPT Yield",
-          "refId": "F"
+          "legendFormat": "AC Yield",
+          "refId": "A"
         },
         {
           "datasource": {
@@ -1312,6 +1327,16 @@
           "instant": true,
           "legendFormat": "Battery Charged",
           "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(sum_over_time(fronius_site_power_flow_watts{flow=\"grid_to_battery\"}[$__range])) / sum(count_over_time(fronius_site_power_grid_watts[$__range])) * $__range_s / 3600000 or vector(0)",
+          "instant": true,
+          "legendFormat": "Battery Grid-Charged",
+          "refId": "G"
         },
         {
           "datasource": {
