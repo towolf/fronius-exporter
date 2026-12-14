@@ -11,6 +11,7 @@ import (
 const (
 	pathInternalReadable      = "/components/readable"
 	pathInternalEvents        = "/api/status/events"
+	pathInternalActiveEvents  = "/api/status/activeEvents"
 	pathInternalBatteryConfig = "/api/config/batteries"
 	sentinelEventID           = uint64(4294967295) // 0xFFFFFFFF internal marker (e.g. BYD3 viewer=3)
 )
@@ -114,6 +115,8 @@ type InternalSnapshot struct {
 	Meters           []InternalMeterData
 	Events           []InternalEvent
 	EventsOK         bool
+	ActiveEvents     []InternalEvent
+	ActiveEventsOK   bool
 	Devices          []InternalDeviceStatus
 	FirmwareVersions map[string]string
 	NetworkIfs       []InternalNetworkInterface
@@ -129,7 +132,7 @@ func (s *InternalSnapshot) AnySuccess() bool {
 	if s == nil {
 		return false
 	}
-	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0 || s.EventsOK ||
+	return len(s.BMS) > 0 || len(s.Cache) > 0 || len(s.Meters) > 0 || s.EventsOK || s.ActiveEventsOK ||
 		len(s.Devices) > 0 || len(s.FirmwareVersions) > 0 || len(s.NetworkIfs) > 0 ||
 		s.UpdateRunning != nil || s.BatteryConfig != nil || s.PowerUnitConfig != nil ||
 		s.CommandStatus != nil
@@ -141,7 +144,7 @@ type internalComponentEntry struct {
 }
 
 // ScrapeInternal fetches the opt-in GEN24 internal endpoints concurrently:
-//   - Live every scrape: /components/readable, /api/status/events, /api/status/devices
+//   - Live every scrape: /components/readable, /api/status/events, /api/status/activeEvents, /api/status/devices
 //   - Cached (ConfigCacheTTL): /api/status/{version,network,common}
 //   - Authenticated & cached (when auth credentials are set):
 //     /api/config/batteries, /api/config/powerunit, and /api/commands/{GetCloudConnectionStatus,GetNightPreservationLimit,StandbyState}
@@ -151,7 +154,8 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 	}
 
 	entries, compErr := c.fetchInternalComponents(ctx, pathInternalReadable)
-	events, eventsErr := c.fetchInternalEvents(ctx, pathInternalEvents)
+	events, eventsErr := c.fetchInternalEvents(ctx, pathInternalEvents, false)
+	activeEvents, activeEventsErr := c.fetchInternalEvents(ctx, pathInternalActiveEvents, true)
 	devices, devicesErr := c.fetchInternalDevices(ctx)
 	cachedStatus, statusErrs := c.getInternalCachedStatus(ctx)
 
@@ -198,6 +202,16 @@ func (c *Client) ScrapeInternal(ctx context.Context) *InternalSnapshot {
 	} else {
 		snap.Events = events
 		snap.EventsOK = true
+	}
+
+	if activeEventsErr != nil {
+		if !errors.Is(activeEventsErr, errOptionalEndpointSkipped) {
+			snap.Errors["internal_active_events"] = activeEventsErr
+			c.logger.Warn("Internal activeEvents API scrape failed", "path", pathInternalActiveEvents, "err", activeEventsErr)
+		}
+	} else {
+		snap.ActiveEvents = activeEvents
+		snap.ActiveEventsOK = true
 	}
 
 	if devicesErr != nil {
@@ -315,16 +329,18 @@ type rawInternalEvent struct {
 	ActiveUntil *int64 `json:"activeUntil"`
 }
 
-func (c *Client) fetchInternalEvents(ctx context.Context, path string) ([]InternalEvent, error) {
-	raw, err := getInternalJSON[[]rawInternalEvent](ctx, c, path, false, false)
+func (c *Client) fetchInternalEvents(ctx context.Context, path string, optional bool) ([]InternalEvent, error) {
+	raw, err := getInternalJSON[[]rawInternalEvent](ctx, c, path, false, optional)
 	if err != nil {
 		return nil, err
 	}
 
 	out := make([]InternalEvent, 0, len(raw))
 	for _, r := range raw {
-		// Skip internal firmware sentinel markers (e.g. BYD3 0xFFFFFFFF viewer=3 with empty label).
-		if r.EventID == sentinelEventID || (r.Viewer > 1 && strings.TrimSpace(r.Label) == "") {
+		// Skip internal firmware sentinel markers (0xFFFFFFFF) and internal-only
+		// Fronius support/debug events (viewer >= 3, e.g. AllInetIfaceDown, ConfigChanged)
+		// that are hidden from Customer (viewer=1) and Technician (viewer=2) UI views.
+		if r.EventID == sentinelEventID || r.Viewer > 2 || (r.Viewer > 1 && strings.TrimSpace(r.Label) == "") {
 			continue
 		}
 		prefix := strings.TrimSpace(r.Prefix)

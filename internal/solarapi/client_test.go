@@ -236,7 +236,15 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 		_, _ = w.Write([]byte(`[
 			{"uuid":"u-1","prefix":"GEN24","eventID":1245,"label":"SmartMeterCommunicationError","sourceID":65537,"severity":2,"type":0,"viewer":1,"timestamp":1796619788,"activeUntil":null},
 			{"uuid":"u-2","prefix":"GEN24","eventID":1240,"label":"NoBatteryDetected","sourceID":65536,"severity":2,"type":0,"viewer":1,"timestamp":1796637808,"activeUntil":1796638287},
+			{"uuid":"u-tech","prefix":"GEN24","eventID":1197,"label":"IsolationMeasurementTriggered","sourceID":3,"severity":3,"type":0,"viewer":2,"timestamp":1796638200,"activeUntil":1796638250},
+			{"uuid":"u-internal","prefix":"GEN24","eventID":1379,"label":"AllInetIfaceDown","sourceID":65554,"severity":2,"type":0,"viewer":3,"timestamp":1796638280,"activeUntil":null},
 			{"uuid":"u-skip","prefix":"BYD3","eventID":4294967295,"label":"","sourceID":253,"severity":3,"type":1,"viewer":3,"timestamp":1796638286,"activeUntil":1796638286}
+		]`))
+	})
+	mux.HandleFunc("/api/status/activeEvents", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`[
+			{"uuid":"u-1","prefix":"GEN24","eventID":1245,"label":"SmartMeterCommunicationError","sourceID":65537,"severity":2,"type":0,"viewer":1,"timestamp":1796619788},
+			{"uuid":"u-internal","prefix":"GEN24","eventID":1379,"label":"AllInetIfaceDown","sourceID":65554,"severity":2,"type":0,"viewer":3,"timestamp":1796638280}
 		]`))
 	})
 
@@ -284,14 +292,20 @@ func TestInternalAPIAndUnauthorizedHandling(t *testing.T) {
 	if snap.Meters[0].MeterLocation != "0" || snap.Meters[0].PowerActivePhaseW["L3"] != 250.0 {
 		t.Errorf("unexpected internal smart meter data: %+v", snap.Meters[0])
 	}
-	if !snap.EventsOK || len(snap.Events) != 2 {
-		t.Fatalf("expected 2 filtered events (sentinel skipped), got ok=%v len=%d (%+v)", snap.EventsOK, len(snap.Events), snap.Events)
+	if !snap.EventsOK || len(snap.Events) != 3 {
+		t.Fatalf("expected 3 filtered events (viewer=3 and sentinel skipped), got ok=%v len=%d (%+v)", snap.EventsOK, len(snap.Events), snap.Events)
 	}
 	if snap.Events[0].Code != "GEN24-1245" || !snap.Events[0].IsActive() {
 		t.Errorf("expected GEN24-1245 active, got %+v", snap.Events[0])
 	}
 	if snap.Events[1].Code != "GEN24-1240" || snap.Events[1].IsActive() {
 		t.Errorf("expected GEN24-1240 inactive, got %+v", snap.Events[1])
+	}
+	if snap.Events[2].Code != "GEN24-1197" || snap.Events[2].Viewer != 2 {
+		t.Errorf("expected viewer=2 GEN24-1197 retained, got %+v", snap.Events[2])
+	}
+	if !snap.ActiveEventsOK || len(snap.ActiveEvents) != 1 || snap.ActiveEvents[0].Code != "GEN24-1245" {
+		t.Fatalf("expected 1 active event (GEN24-1245, viewer=3 filtered), got ok=%v len=%d (%+v)", snap.ActiveEventsOK, len(snap.ActiveEvents), snap.ActiveEvents)
 	}
 
 	// Verify HTTP 401 maps to ErrInternalAPIUnauthorized cleanly.

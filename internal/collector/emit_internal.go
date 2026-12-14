@@ -70,8 +70,8 @@ func (c *Collector) emitInternalAPI(ch chan<- prometheus.Metric, snap *solarapi.
 		}
 	}
 
-	if snap.EventsOK {
-		c.emitInternalEvents(ch, snap.Events)
+	if snap.EventsOK || snap.ActiveEventsOK {
+		c.emitInternalEvents(ch, snap.Events, snap.ActiveEvents, snap.ActiveEventsOK)
 	}
 
 	if cfg := snap.BatteryConfig; cfg != nil {

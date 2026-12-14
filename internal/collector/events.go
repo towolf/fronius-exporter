@@ -17,14 +17,14 @@ type eventKey struct {
 	severity string
 }
 
-func (c *Collector) emitInternalEvents(ch chan<- prometheus.Metric, events []solarapi.InternalEvent) {
+func (c *Collector) emitInternalEvents(ch chan<- prometheus.Metric, events []solarapi.InternalEvent, activeEvents []solarapi.InternalEvent, activeEventsOK bool) {
 	c.eventMu.Lock()
 	defer c.eventMu.Unlock()
 
 	activeByKey := make(map[eventKey]bool)
-	currentUUIDs := make(map[string]struct{}, len(events))
+	currentUUIDs := make(map[string]struct{}, len(events)+len(activeEvents))
 
-	for _, ev := range events {
+	recordEvent := func(ev solarapi.InternalEvent) eventKey {
 		k := eventKey{
 			code:     ev.Code,
 			eventID:  strconv.FormatUint(ev.EventID, 10),
@@ -46,7 +46,22 @@ func (c *Collector) emitInternalEvents(ch chan<- prometheus.Metric, events []sol
 		if ev.Timestamp > c.eventLastTSMap[k] {
 			c.eventLastTSMap[k] = ev.Timestamp
 		}
-		if ev.IsActive() {
+		return k
+	}
+
+	for _, ev := range events {
+		k := recordEvent(ev)
+		// Only infer active state from /api/status/events (activeUntil == null) as a
+		// fallback when /api/status/activeEvents is unavailable; the history ring buffer
+		// can retain orphaned activeUntil==null rows after power cycles or reboots.
+		if !activeEventsOK && ev.IsActive() {
+			activeByKey[k] = true
+		}
+	}
+
+	if activeEventsOK {
+		for _, ev := range activeEvents {
+			k := recordEvent(ev)
 			activeByKey[k] = true
 		}
 	}

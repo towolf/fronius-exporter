@@ -625,6 +625,63 @@ func TestInternalEventsSimultaneousAndTransitions(t *testing.T) {
 	}
 }
 
+func TestInternalActiveEventsOverridesOrphanedHistory(t *testing.T) {
+	// Reproduces real GEN24 behavior after power cycles/reboots: /api/status/events
+	// retains orphaned activeUntil==nil entries (1119, 1240, 1245), whereas
+	// /api/status/activeEvents reports only the truly active condition (1175).
+	fakeS := &fakeSolar{
+		snap: sampleSolarSnapshot(),
+		internal: &solarapi.InternalSnapshot{
+			EventsOK: true,
+			Events: []solarapi.InternalEvent{
+				{UUID: "orphan-1", Prefix: "GEN24", EventID: 1119, Code: "GEN24-1119", Label: "VacLow", SourceID: 6, Severity: 1, Viewer: 1, Timestamp: 1797251634, ActiveUntil: nil},
+				{UUID: "orphan-2", Prefix: "GEN24", EventID: 1240, Code: "GEN24-1240", Label: "NoBatteryDetected", SourceID: 65536, Severity: 2, Viewer: 1, Timestamp: 1797251635, ActiveUntil: nil},
+				{UUID: "orphan-3", Prefix: "GEN24", EventID: 1245, Code: "GEN24-1245", Label: "SmartMeterCommunicationError", SourceID: 65537, Severity: 2, Viewer: 1, Timestamp: 1797221586, ActiveUntil: nil},
+				{UUID: "real-1", Prefix: "GEN24", EventID: 1175, Code: "GEN24-1175", Label: "PowerLow", SourceID: 5, Severity: 2, Viewer: 1, Timestamp: 1797259373, ActiveUntil: nil},
+			},
+			ActiveEventsOK: true,
+			ActiveEvents: []solarapi.InternalEvent{
+				{UUID: "real-1", Prefix: "GEN24", EventID: 1175, Code: "GEN24-1175", Label: "PowerLow", SourceID: 5, Severity: 2, Viewer: 1, Timestamp: 1797259373, ActiveUntil: nil},
+			},
+		},
+	}
+
+	col := New(Options{
+		Modbus:         &fakeModbus{snap: sampleModbusSnapshot()},
+		SolarAPI:       fakeS,
+		EnableSolarAPI: true,
+		EnableInternal: true,
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+
+	f, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather failed: %v", err)
+	}
+
+	if v, ok := findMetricValue(t, f, "fronius_events_active_count", nil); !ok || v != 1 {
+		t.Errorf("active count = %v (ok=%v), want 1", v, ok)
+	}
+	l1175 := map[string]string{"code": "GEN24-1175", "event_id": "1175", "label": "PowerLow", "source_id": "5", "severity": "2"}
+	if v, ok := findMetricValue(t, f, "fronius_event_active", l1175); !ok || v != 1 {
+		t.Errorf("GEN24-1175 active = %v (ok=%v), want 1", v, ok)
+	}
+	// Each orphaned history entry must report active=0 while still keeping occurrence count=1.
+	for _, tc := range []map[string]string{
+		{"code": "GEN24-1119", "event_id": "1119", "label": "VacLow", "source_id": "6", "severity": "1"},
+		{"code": "GEN24-1240", "event_id": "1240", "label": "NoBatteryDetected", "source_id": "65536", "severity": "2"},
+		{"code": "GEN24-1245", "event_id": "1245", "label": "SmartMeterCommunicationError", "source_id": "65537", "severity": "2"},
+	} {
+		if v, ok := findMetricValue(t, f, "fronius_event_active", tc); !ok || v != 0 {
+			t.Errorf("%s active = %v (ok=%v), want 0 (orphaned history)", tc["code"], v, ok)
+		}
+		if v, ok := findMetricValue(t, f, "fronius_event_occurrences_total", tc); !ok || v != 1 {
+			t.Errorf("%s occurrences = %v (ok=%v), want 1", tc["code"], v, ok)
+		}
+	}
+}
+
 func TestInternalBatteryConfigMetricsAndFallback(t *testing.T) {
 	// 1. Hybrid mode: Modbus owns storage_min_reserve_ratio (0.07 in sampleModbusSnapshot),
 	// while battery config emits storage_max_soc_limit_ratio (0.97), storage_min_soc_limit_ratio (0.25), etc.
