@@ -27,6 +27,69 @@
         "tagKeys": "code",
         "textFormat": "{{label}} (src {{source_id}})",
         "titleFormat": "{{code}}"
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "enable": true,
+        "expr": "fronius_inverter_battery_mode_info{mode=\"nearly depleted\"}",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            31
+          ]
+        },
+        "hide": false,
+        "iconColor": "rgba(250, 222, 42, 0.75)",
+        "name": "Min SoC erreicht",
+        "step": "1m",
+        "tagKeys": "mode",
+        "textFormat": "Battery mode: {{mode}}",
+        "titleFormat": "Min SoC erreicht"
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "enable": true,
+        "expr": "fronius_inverter_battery_mode_info{mode=\"charge boost\"}",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            31
+          ]
+        },
+        "hide": false,
+        "iconColor": "rgba(255, 120, 40, 0.85)",
+        "name": "Erzwungene Nachladung",
+        "step": "1m",
+        "tagKeys": "mode",
+        "textFormat": "Battery mode: {{mode}}",
+        "titleFormat": "Erzwungene Nachladung"
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "enable": true,
+        "expr": "fronius_inverter_battery_mode_info{mode=\"battery full\"}",
+        "filter": {
+          "exclude": false,
+          "ids": [
+            31
+          ]
+        },
+        "hide": false,
+        "iconColor": "rgba(115, 191, 105, 0.75)",
+        "name": "Battery Full",
+        "step": "1m",
+        "tagKeys": "mode",
+        "textFormat": "Battery mode: {{mode}}",
+        "titleFormat": "Battery Full"
       }
     ]
   },
@@ -4080,6 +4143,88 @@
           },
           {
             "matcher": {
+              "id": "byName",
+              "options": "Battery Mode"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "text",
+                        "text": "Other"
+                      },
+                      "1": {
+                        "color": "green",
+                        "text": "Normal"
+                      },
+                      "2": {
+                        "color": "yellow",
+                        "text": "Min SoC erreicht"
+                      },
+                      "3": {
+                        "color": "orange",
+                        "text": "Erzwungene Nachladung"
+                      },
+                      "4": {
+                        "color": "semi-dark-green",
+                        "text": "Battery Full"
+                      },
+                      "5": {
+                        "color": "light-blue",
+                        "text": "Startup"
+                      },
+                      "6": {
+                        "color": "red",
+                        "text": "Disabled"
+                      },
+                      "7": {
+                        "color": "purple",
+                        "text": "Calibrate"
+                      },
+                      "8": {
+                        "color": "orange",
+                        "text": "Service"
+                      },
+                      "9": {
+                        "color": "yellow",
+                        "text": "Suspended"
+                      },
+                      "10": {
+                        "color": "light-blue",
+                        "text": "Grid Support"
+                      },
+                      "11": {
+                        "color": "orange",
+                        "text": "Deplete Recovery"
+                      },
+                      "12": {
+                        "color": "light-blue",
+                        "text": "Preheating"
+                      },
+                      "13": {
+                        "color": "red",
+                        "text": "Stopped (Temp)"
+                      },
+                      "14": {
+                        "color": "red",
+                        "text": "Non-Operable (Temp)"
+                      },
+                      "15": {
+                        "color": "red",
+                        "text": "Non-Operable (Volt)"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
               "id": "byRegexp",
               "options": "(Calibration|Service Mode)"
             },
@@ -4169,6 +4314,7 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_storage_config_grid_charging_enabled",
+          "hide": true,
           "legendFormat": "Grid Charging",
           "refId": "D"
         },
@@ -4178,6 +4324,7 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_storage_config_ac_charging_enabled",
+          "hide": true,
           "legendFormat": "AC Charging",
           "refId": "E"
         },
@@ -4187,8 +4334,18 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_site_battery_standby",
+          "hide": true,
           "legendFormat": "Battery State",
           "refId": "F"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max((fronius_inverter_battery_mode_info{mode=\"normal\"} * 1) or (fronius_inverter_battery_mode_info{mode=\"nearly depleted\"} * 2) or (fronius_inverter_battery_mode_info{mode=\"charge boost\"} * 3) or (fronius_inverter_battery_mode_info{mode=\"battery full\"} * 4) or (fronius_inverter_battery_mode_info{mode=\"startup\"} * 5) or (fronius_inverter_battery_mode_info{mode=\"disabled\"} * 6) or (fronius_inverter_battery_mode_info{mode=\"calibrate\"} * 7) or (fronius_inverter_battery_mode_info{mode=\"service\"} * 8) or (fronius_inverter_battery_mode_info{mode=\"suspended\"} * 9) or (fronius_inverter_battery_mode_info{mode=\"grid support\"} * 10) or (fronius_inverter_battery_mode_info{mode=\"deplete recovery\"} * 11) or (fronius_inverter_battery_mode_info{mode=\"preheating\"} * 12) or (fronius_inverter_battery_mode_info{mode=~\"stopped *\\\\( *temperature *\\\\)\"} * 13) or (fronius_inverter_battery_mode_info{mode=~\"non operable *\\\\( *temperature *\\\\)\"} * 14) or (fronius_inverter_battery_mode_info{mode=~\"non operable *\\\\( *voltage *\\\\)\"} * 15) or (fronius_inverter_battery_mode_info * 0))",
+          "legendFormat": "Battery Mode",
+          "refId": "I"
         },
         {
           "datasource": {
@@ -4205,6 +4362,7 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_storage_service_mode_enabled",
+          "hide": true,
           "legendFormat": "Service Mode",
           "refId": "H"
         }
