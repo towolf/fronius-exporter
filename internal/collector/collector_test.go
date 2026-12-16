@@ -13,6 +13,7 @@ import (
 
 	"github.com/towolf/fronius-exporter/internal/modbusclient"
 	"github.com/towolf/fronius-exporter/internal/solarapi"
+	"github.com/towolf/fronius-exporter/internal/surplus"
 )
 
 func ptrF(v float64) *float64 { return &v }
@@ -21,18 +22,24 @@ func ptrU32(v uint32) *uint32 { return &v }
 func ptrB(v bool) *bool       { return &v }
 
 type fakeModbus struct {
-	snap *modbusclient.Snapshot
+	snap  *modbusclient.Snapshot
+	calls int
 }
 
-func (f *fakeModbus) Scrape(_ context.Context) *modbusclient.Snapshot { return f.snap }
+func (f *fakeModbus) Scrape(_ context.Context) *modbusclient.Snapshot {
+	f.calls++
+	return f.snap
+}
 
 type fakeSolar struct {
 	snap     *solarapi.Snapshot
 	internal *solarapi.InternalSnapshot
 	lastOpts solarapi.ScrapeOptions
+	calls    int
 }
 
 func (f *fakeSolar) Scrape(_ context.Context, opts solarapi.ScrapeOptions) *solarapi.Snapshot {
+	f.calls++
 	f.lastOpts = opts
 	return f.snap
 }
@@ -332,6 +339,7 @@ func TestHybridCollectorAndPromlint(t *testing.T) {
 		SolarAPI:       solar,
 		EnableSolarAPI: true,
 		EnableInternal: true,
+		Surplus:        surplus.NewEvaluator(surplus.DefaultConfig()),
 	})
 
 	reg := prometheus.NewRegistry()
@@ -998,5 +1006,76 @@ func TestCounterMonotonicGuard(t *testing.T) {
 	}
 	if v, ok := findMetricValue(t, f3, "fronius_mppt_energy_watthours_total", map[string]string{"inverter": "1", "module": "1", "name": "MPPT 1"}); !ok || v != 6500150 {
 		t.Errorf("scrape 3 MPPT 1 recovery = %v (ok=%v), want 6500150", v, ok)
+	}
+}
+
+func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
+	// 1. After a Prometheus scrape, SurplusStatus reuses cached snapshot with zero extra inverter calls.
+	mb := &fakeModbus{snap: sampleModbusSnapshot()}
+	sol := &fakeSolar{snap: sampleSolarSnapshot(), internal: sampleInternalSnapshot()}
+	col := New(Options{
+		Modbus:         mb,
+		SolarAPI:       sol,
+		EnableSolarAPI: true,
+		EnableInternal: true,
+		Surplus:        surplus.NewEvaluator(surplus.DefaultConfig()),
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_surplus_available", nil); !ok || v != 1 {
+		t.Errorf("fronius_surplus_available = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_surplus_power_watts", nil); !ok || v != 3148.5 {
+		t.Errorf("fronius_surplus_power_watts = %v (ok=%v), want 3148.5", v, ok)
+	}
+
+	mbBefore, solBefore := mb.calls, sol.calls
+	st := col.SurplusStatus(context.Background())
+	if mb.calls != mbBefore || sol.calls != solBefore {
+		t.Errorf("cached SurplusStatus triggered extra scrapes: modbus %d->%d, solar %d->%d",
+			mbBefore, mb.calls, solBefore, sol.calls)
+	}
+	if !st.Surplus || st.Stale || st.Reason != "grid_export" {
+		t.Errorf("cached SurplusStatus = %+v, want ON/fresh/grid_export", st)
+	}
+	if st.BatterySoCPercent == nil || *st.BatterySoCPercent != 68.4 {
+		t.Errorf("BatterySoCPercent = %v, want 68.4", st.BatterySoCPercent)
+	}
+	if st.InverterSurplusAvailable == nil || *st.InverterSurplusAvailable {
+		t.Errorf("InverterSurplusAvailable = %v, want false", st.InverterSurplusAvailable)
+	}
+
+	// 2. Cold cache triggers a single on-demand fallback scrape (Modbus-only mode also works).
+	mbOnly := &fakeModbus{snap: sampleModbusSnapshot()}
+	colModbusOnly := New(Options{
+		Modbus:  mbOnly,
+		Surplus: surplus.NewEvaluator(surplus.DefaultConfig()),
+	})
+	st2 := colModbusOnly.SurplusStatus(context.Background())
+	if mbOnly.calls != 1 {
+		t.Errorf("cold SurplusStatus modbus calls = %d, want 1", mbOnly.calls)
+	}
+	if !st2.Surplus || st2.Stale {
+		t.Errorf("Modbus-only SurplusStatus = %+v, want ON/fresh", st2)
+	}
+	if st2.GridExportWatts == nil || *st2.GridExportWatts != 1250.5 {
+		t.Errorf("Modbus-only GridExportWatts = %v, want 1250.5", st2.GridExportWatts)
+	}
+	if st2.PVPowerWatts == nil || *st2.PVPowerWatts != 6307.0 {
+		t.Errorf("Modbus-only PVPowerWatts = %v, want 6307.0", st2.PVPowerWatts)
+	}
+	if st2.BatteryPowerWatts == nil || *st2.BatteryPowerWatts != -1898.0 {
+		t.Errorf("Modbus-only BatteryPowerWatts = %v, want -1898.0", st2.BatteryPowerWatts)
+	}
+	if st2.BatterySoCPercent == nil || *st2.BatterySoCPercent != 68.4 {
+		t.Errorf("Modbus-only BatterySoCPercent = %v, want 68.4", st2.BatterySoCPercent)
+	}
+	if st2.LoadPowerWatts == nil || *st2.LoadPowerWatts != 3035.0 {
+		t.Errorf("Modbus-only LoadPowerWatts = %v, want 3035.0", st2.LoadPowerWatts)
 	}
 }

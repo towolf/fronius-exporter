@@ -14,6 +14,7 @@ import (
 
 	"github.com/towolf/fronius-exporter/internal/modbusclient"
 	"github.com/towolf/fronius-exporter/internal/solarapi"
+	"github.com/towolf/fronius-exporter/internal/surplus"
 )
 
 const namespace = "fronius"
@@ -37,6 +38,7 @@ type Options struct {
 	EnableInternal  bool
 	ScrapeTimeout   time.Duration
 	InverterLabelID string
+	Surplus         *surplus.Evaluator
 	Logger          *slog.Logger
 }
 
@@ -49,6 +51,7 @@ type Collector struct {
 	enableInternal bool
 	scrapeTimeout  time.Duration
 	invLabelID     string
+	surplus        *surplus.Evaluator
 	logger         *slog.Logger
 
 	scrapeMu     sync.Mutex
@@ -59,9 +62,11 @@ type Collector struct {
 	descs []*prometheus.Desc
 
 	// Exporter health & scrape metrics
-	up             *prometheus.Desc
-	scrapeDuration *prometheus.Desc
-	scrapeErrors   *prometheus.Desc
+	up                *prometheus.Desc
+	scrapeDuration    *prometheus.Desc
+	scrapeErrors      *prometheus.Desc
+	surplusAvailable  *prometheus.Desc
+	surplusPowerWatts *prometheus.Desc
 
 	// Site power flow (Solar API)
 	siteInfo             *prometheus.Desc
@@ -278,6 +283,46 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	}
 }
 
+type scrapeResult struct {
+	modbusSnap   *modbusclient.Snapshot
+	modbusDur    time.Duration
+	solarSnap    *solarapi.Snapshot
+	solarDur     time.Duration
+	internalSnap *solarapi.InternalSnapshot
+	internalDur  time.Duration
+	scrapedAt    time.Time
+}
+
+// scrapeAll queries all configured Fronius sources sequentially. Caller must hold scrapeMu.
+func (c *Collector) scrapeAll(ctx context.Context) scrapeResult {
+	var res scrapeResult
+
+	if c.modbus != nil {
+		t0 := time.Now()
+		res.modbusSnap = c.modbus.Scrape(ctx)
+		res.modbusDur = time.Since(t0)
+	}
+
+	if c.solarAPI != nil && c.enableSolarAPI {
+		t0 := time.Now()
+		res.solarSnap = c.solarAPI.Scrape(ctx, solarapi.ScrapeOptions{
+			IncludeInverter3P: c.modbus == nil,
+			CacheMeters:       c.modbus != nil,
+			CacheStorage:      c.modbus != nil && c.enableInternal,
+		})
+		res.solarDur = time.Since(t0)
+	}
+
+	if c.solarAPI != nil && c.enableInternal {
+		t0 := time.Now()
+		res.internalSnap = c.solarAPI.ScrapeInternal(ctx)
+		res.internalDur = time.Since(t0)
+	}
+
+	res.scrapedAt = time.Now()
+	return res
+}
+
 // Collect scrapes the configured Fronius sources sequentially to avoid overloading the
 // inverter's single-core Pilot CPU, and emits deduplicated metrics.
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
@@ -288,36 +333,10 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), c.scrapeTimeout)
 	defer cancel()
 
-	var (
-		modbusSnap   *modbusclient.Snapshot
-		modbusDur    time.Duration
-		solarSnap    *solarapi.Snapshot
-		solarDur     time.Duration
-		internalSnap *solarapi.InternalSnapshot
-		internalDur  time.Duration
-	)
-
-	if c.modbus != nil {
-		t0 := time.Now()
-		modbusSnap = c.modbus.Scrape(ctx)
-		modbusDur = time.Since(t0)
-	}
-
-	if c.solarAPI != nil && c.enableSolarAPI {
-		t0 := time.Now()
-		solarSnap = c.solarAPI.Scrape(ctx, solarapi.ScrapeOptions{
-			IncludeInverter3P: c.modbus == nil,
-			CacheMeters:       c.modbus != nil,
-			CacheStorage:      c.modbus != nil && c.enableInternal,
-		})
-		solarDur = time.Since(t0)
-	}
-
-	if c.solarAPI != nil && c.enableInternal {
-		t0 := time.Now()
-		internalSnap = c.solarAPI.ScrapeInternal(ctx)
-		internalDur = time.Since(t0)
-	}
+	res := c.scrapeAll(ctx)
+	modbusSnap, modbusDur := res.modbusSnap, res.modbusDur
+	solarSnap, solarDur := res.solarSnap, res.solarDur
+	internalSnap, internalDur := res.internalSnap, res.internalDur
 
 	state := newScrapeState()
 
@@ -368,6 +387,16 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	}
 
 	c.emitSiteLoadPerPhase(ch, modbusSnap, solarSnap, internalSnap)
+
+	if c.surplus != nil {
+		tel := c.extractSurplusTelemetry(modbusSnap, solarSnap, internalSnap)
+		st := c.surplus.Update(tel, res.scrapedAt)
+		if !st.Stale {
+			avail := st.Surplus
+			emitBool(ch, c.surplusAvailable, &avail)
+			emitGauge(ch, c.surplusPowerWatts, st.SurplusWatts)
+		}
+	}
 
 	ch <- prometheus.MustNewConstMetric(c.scrapeDuration, prometheus.GaugeValue, time.Since(totalStart).Seconds(), "total")
 	c.emitErrorCounters(ch)

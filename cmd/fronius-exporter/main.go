@@ -21,6 +21,7 @@ import (
 	"github.com/towolf/fronius-exporter/internal/config"
 	"github.com/towolf/fronius-exporter/internal/modbusclient"
 	"github.com/towolf/fronius-exporter/internal/solarapi"
+	"github.com/towolf/fronius-exporter/internal/surplus"
 )
 
 var (
@@ -52,6 +53,7 @@ func main() {
 		"solar_api_url", cfg.SolarAPI.BaseURL,
 		"internal_api_enabled", cfg.InternalAPI.Enabled,
 		"internal_api_auth_enabled", cfg.InternalAPI.AuthPassword != "",
+		"surplus_path", cfg.Surplus.Path,
 	)
 
 	var mc *modbusclient.Client
@@ -94,11 +96,26 @@ func main() {
 		invLabelID = strconv.Itoa(int(cfg.Modbus.InverterUnitID))
 	}
 
+	var surplusEval *surplus.Evaluator
+	if cfg.Surplus.Path != "" {
+		surplusEval = surplus.NewEvaluator(surplus.Config{
+			OnWatts:        cfg.Surplus.OnWatts,
+			OffWatts:       cfg.Surplus.OffWatts,
+			OffImportWatts: cfg.Surplus.OffImportWatts,
+			OnSoCPercent:   cfg.Surplus.OnSoCPercent,
+			OffSoCPercent:  cfg.Surplus.OffSoCPercent,
+			MinOn:          cfg.Surplus.MinOn,
+			MinOff:         cfg.Surplus.MinOff,
+			MaxAge:         cfg.Surplus.MaxAge,
+		})
+	}
+
 	colOpts := collector.Options{
 		EnableSolarAPI:  cfg.SolarAPI.Enabled,
 		EnableInternal:  cfg.InternalAPI.Enabled,
 		ScrapeTimeout:   cfg.ScrapeTimeout,
 		InverterLabelID: invLabelID,
+		Surplus:         surplusEval,
 		Logger:          logger.With("component", "collector"),
 	}
 	if mc != nil {
@@ -132,6 +149,9 @@ func main() {
 	mux.Handle(cfg.MetricsPath, promhttp.HandlerFor(reg, promhttp.HandlerOpts{
 		EnableOpenMetrics: true,
 	}))
+	if cfg.Surplus.Path != "" {
+		mux.Handle(cfg.Surplus.Path, surplus.NewHandler(col))
+	}
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok\n"))
@@ -142,9 +162,13 @@ func main() {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		surplusLink := ""
+		if cfg.Surplus.Path != "" {
+			surplusLink = fmt.Sprintf(` | <a href="%s">Surplus</a>`, cfg.Surplus.Path)
+		}
 		_, _ = fmt.Fprintf(w, `<!doctype html><html><head><title>Fronius Exporter</title></head>`+
-			`<body><h1>Fronius Exporter</h1><p><a href="%s">Metrics</a> | <a href="/healthz">Health</a></p></body></html>`,
-			cfg.MetricsPath)
+			`<body><h1>Fronius Exporter</h1><p><a href="%s">Metrics</a>%s | <a href="/healthz">Health</a></p></body></html>`,
+			cfg.MetricsPath, surplusLink)
 	})
 
 	srv := &http.Server{

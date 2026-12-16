@@ -41,6 +41,15 @@ func TestParseEnvAndCLIOverride(t *testing.T) {
 		"FRONIUS_AUTH_PASSWORD":                 "secret-pw",
 		"FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL": "2m",
 		"FRONIUS_SOLAR_API_HEADERS":             "X-Custom=foo, Authorization=Basic abc",
+		"FRONIUS_SURPLUS_PATH":                  "/api/surplus",
+		"FRONIUS_SURPLUS_ON_WATTS":              "500",
+		"FRONIUS_SURPLUS_OFF_WATTS":             "-150",
+		"FRONIUS_SURPLUS_OFF_IMPORT_WATTS":      "120",
+		"FRONIUS_SURPLUS_ON_SOC":                "95",
+		"FRONIUS_SURPLUS_OFF_SOC":               "85",
+		"FRONIUS_SURPLUS_MIN_ON":                "15m",
+		"FRONIUS_SURPLUS_MIN_OFF":               "3m",
+		"FRONIUS_SURPLUS_MAX_AGE":               "45s",
 	}
 	cfg, err := Parse([]string{"--log.level", "warn"}, mapLookup(env), &bytes.Buffer{})
 	if err != nil {
@@ -76,6 +85,18 @@ func TestParseEnvAndCLIOverride(t *testing.T) {
 	if got := cfg.SolarAPI.Headers.Get("Authorization"); got != "Basic abc" {
 		t.Errorf("header Authorization = %q, want Basic abc", got)
 	}
+	if cfg.Surplus.Path != "/api/surplus" {
+		t.Errorf("Surplus.Path = %q, want /api/surplus", cfg.Surplus.Path)
+	}
+	if cfg.Surplus.OnWatts != 500 || cfg.Surplus.OffWatts != -150 || cfg.Surplus.OffImportWatts != 120 {
+		t.Errorf("Surplus watts = (%v, %v, %v), want (500, -150, 120)", cfg.Surplus.OnWatts, cfg.Surplus.OffWatts, cfg.Surplus.OffImportWatts)
+	}
+	if cfg.Surplus.OnSoCPercent != 95 || cfg.Surplus.OffSoCPercent != 85 {
+		t.Errorf("Surplus SoC = (%v, %v), want (95, 85)", cfg.Surplus.OnSoCPercent, cfg.Surplus.OffSoCPercent)
+	}
+	if cfg.Surplus.MinOn != 15*time.Minute || cfg.Surplus.MinOff != 3*time.Minute || cfg.Surplus.MaxAge != 45*time.Second {
+		t.Errorf("Surplus durations = (%v, %v, %v), want (15m, 3m, 45s)", cfg.Surplus.MinOn, cfg.Surplus.MinOff, cfg.Surplus.MaxAge)
+	}
 }
 
 func TestParseValidationErrors(t *testing.T) {
@@ -102,6 +123,22 @@ func TestParseValidationErrors(t *testing.T) {
 		{
 			name: "invalid log level",
 			args: []string{"--host", "192.168.1.5", "--log.level", "trace"},
+		},
+		{
+			name: "surplus path missing slash",
+			args: []string{"--host", "192.168.1.5", "--surplus.path", "surplus"},
+		},
+		{
+			name: "surplus path conflicts with metrics",
+			args: []string{"--host", "192.168.1.5", "--surplus.path", "/metrics"},
+		},
+		{
+			name: "surplus off watts exceeds on watts",
+			args: []string{"--host", "192.168.1.5", "--surplus.on-watts", "300", "--surplus.off-watts", "400"},
+		},
+		{
+			name: "surplus off soc exceeds on soc",
+			args: []string{"--host", "192.168.1.5", "--surplus.on-soc", "80", "--surplus.off-soc", "90"},
 		},
 	}
 

@@ -26,6 +26,21 @@ type Config struct {
 	Modbus      ModbusConfig
 	SolarAPI    SolarAPIConfig
 	InternalAPI InternalAPIConfig
+	Surplus     SurplusConfig
+}
+
+// SurplusConfig configures the /surplus HTTP endpoint for PV surplus load control
+// (e.g. ESPHome smart plugs driving a dehumidifier).
+type SurplusConfig struct {
+	Path           string
+	OnWatts        float64
+	OffWatts       float64
+	OffImportWatts float64
+	OnSoCPercent   float64
+	OffSoCPercent  float64
+	MinOn          time.Duration
+	MinOff         time.Duration
+	MaxAge         time.Duration
 }
 
 // ModbusConfig configures the SunSpec Modbus TCP client.
@@ -84,6 +99,17 @@ func DefaultConfig() Config {
 			AuthUser:       "customer",
 			ConfigCacheTTL: 30 * time.Minute,
 		},
+		Surplus: SurplusConfig{
+			Path:           "/surplus",
+			OnWatts:        400,
+			OffWatts:       -100,
+			OffImportWatts: 100,
+			OnSoCPercent:   90,
+			OffSoCPercent:  80,
+			MinOn:          10 * time.Minute,
+			MinOff:         5 * time.Minute,
+			MaxAge:         60 * time.Second,
+		},
 	}
 }
 
@@ -125,6 +151,15 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 		authUser         = envString(lookupEnv, "FRONIUS_AUTH_USER", cfg.InternalAPI.AuthUser)
 		authPassword     = envString(lookupEnv, "FRONIUS_AUTH_PASSWORD", cfg.InternalAPI.AuthPassword)
 		configCacheTTL   = envDuration(lookupEnv, "FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL", cfg.InternalAPI.ConfigCacheTTL)
+		surplusPath      = envString(lookupEnv, "FRONIUS_SURPLUS_PATH", cfg.Surplus.Path)
+		surplusOnW       = envFloat(lookupEnv, "FRONIUS_SURPLUS_ON_WATTS", cfg.Surplus.OnWatts)
+		surplusOffW      = envFloat(lookupEnv, "FRONIUS_SURPLUS_OFF_WATTS", cfg.Surplus.OffWatts)
+		surplusOffImpW   = envFloat(lookupEnv, "FRONIUS_SURPLUS_OFF_IMPORT_WATTS", cfg.Surplus.OffImportWatts)
+		surplusOnSoC     = envFloat(lookupEnv, "FRONIUS_SURPLUS_ON_SOC", cfg.Surplus.OnSoCPercent)
+		surplusOffSoC    = envFloat(lookupEnv, "FRONIUS_SURPLUS_OFF_SOC", cfg.Surplus.OffSoCPercent)
+		surplusMinOn     = envDuration(lookupEnv, "FRONIUS_SURPLUS_MIN_ON", cfg.Surplus.MinOn)
+		surplusMinOff    = envDuration(lookupEnv, "FRONIUS_SURPLUS_MIN_OFF", cfg.Surplus.MinOff)
+		surplusMaxAge    = envDuration(lookupEnv, "FRONIUS_SURPLUS_MAX_AGE", cfg.Surplus.MaxAge)
 	)
 
 	fs.StringVar(&listenAddr, "listen-addr", listenAddr, "Address to listen on for HTTP scrapes (env: FRONIUS_LISTEN_ADDR)")
@@ -152,6 +187,16 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 	fs.StringVar(&authUser, "internal-api.auth-user", authUser, "GEN24 WebUI Digest auth username for authenticated config endpoints such as /api/config/batteries (env: FRONIUS_AUTH_USER)")
 	fs.StringVar(&authPassword, "internal-api.auth-password", authPassword, "GEN24 WebUI Digest auth password; when set with --internal-api.enabled, scrapes /api/config/batteries (env: FRONIUS_AUTH_PASSWORD)")
 	fs.DurationVar(&configCacheTTL, "internal-api.config-cache-ttl", configCacheTTL, "Cache TTL for authenticated GEN24 config endpoints like /api/config/batteries (env: FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL)")
+
+	fs.StringVar(&surplusPath, "surplus.path", surplusPath, "HTTP path for the PV surplus status JSON endpoint; empty disables endpoint (env: FRONIUS_SURPLUS_PATH)")
+	fs.Float64Var(&surplusOnW, "surplus.on-watts", surplusOnW, "Minimum PV surplus power in Watts to turn surplus ON (env: FRONIUS_SURPLUS_ON_WATTS)")
+	fs.Float64Var(&surplusOffW, "surplus.off-watts", surplusOffW, "Net PV surplus power in Watts below which surplus turns OFF (negative allows small deficit/hysteresis) (env: FRONIUS_SURPLUS_OFF_WATTS)")
+	fs.Float64Var(&surplusOffImpW, "surplus.off-import-watts", surplusOffImpW, "Grid import power in Watts above which surplus turns OFF (env: FRONIUS_SURPLUS_OFF_IMPORT_WATTS)")
+	fs.Float64Var(&surplusOnSoC, "surplus.on-soc", surplusOnSoC, "Minimum battery SoC (%) to treat battery-charging PV excess as surplus; >100 requires grid export only (env: FRONIUS_SURPLUS_ON_SOC)")
+	fs.Float64Var(&surplusOffSoC, "surplus.off-soc", surplusOffSoC, "Battery SoC (%) below which surplus turns OFF when not exporting to grid (env: FRONIUS_SURPLUS_OFF_SOC)")
+	fs.DurationVar(&surplusMinOn, "surplus.min-on", surplusMinOn, "Minimum duration surplus stays ON once activated (compressor protection) (env: FRONIUS_SURPLUS_MIN_ON)")
+	fs.DurationVar(&surplusMinOff, "surplus.min-off", surplusMinOff, "Minimum duration surplus stays OFF once deactivated (env: FRONIUS_SURPLUS_MIN_OFF)")
+	fs.DurationVar(&surplusMaxAge, "surplus.max-age", surplusMaxAge, "Maximum age of cached scrape data before /surplus triggers a fallback scrape (env: FRONIUS_SURPLUS_MAX_AGE)")
 
 	if err := fs.Parse(args); err != nil {
 		return Config{}, err
@@ -221,6 +266,17 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 			AuthPassword:   authPassword,
 			ConfigCacheTTL: configCacheTTL,
 		},
+		Surplus: SurplusConfig{
+			Path:           strings.TrimSpace(surplusPath),
+			OnWatts:        surplusOnW,
+			OffWatts:       surplusOffW,
+			OffImportWatts: surplusOffImpW,
+			OnSoCPercent:   surplusOnSoC,
+			OffSoCPercent:  surplusOffSoC,
+			MinOn:          surplusMinOn,
+			MinOff:         surplusMinOff,
+			MaxAge:         surplusMaxAge,
+		},
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -275,6 +331,41 @@ func (c Config) Validate() error {
 	case "text", "json":
 	default:
 		return fmt.Errorf("invalid --log.format %q: must be text or json", c.LogFormat)
+	}
+	if c.Surplus.Path != "" {
+		if !strings.HasPrefix(c.Surplus.Path, "/") {
+			return fmt.Errorf("invalid --surplus.path %q: must start with '/'", c.Surplus.Path)
+		}
+		if c.Surplus.Path == c.MetricsPath || c.Surplus.Path == "/healthz" || c.Surplus.Path == "/" {
+			return fmt.Errorf("invalid --surplus.path %q: conflicts with reserved exporter path", c.Surplus.Path)
+		}
+		if c.Surplus.OnWatts < 0 {
+			return errors.New("--surplus.on-watts must not be negative")
+		}
+		if c.Surplus.OffWatts > c.Surplus.OnWatts {
+			return errors.New("--surplus.off-watts must not exceed --surplus.on-watts")
+		}
+		if c.Surplus.OffImportWatts < 0 {
+			return errors.New("--surplus.off-import-watts must not be negative")
+		}
+		if c.Surplus.OnSoCPercent < 0 {
+			return errors.New("--surplus.on-soc must not be negative")
+		}
+		if c.Surplus.OffSoCPercent < 0 || c.Surplus.OffSoCPercent > 100 {
+			return errors.New("--surplus.off-soc must be between 0 and 100")
+		}
+		if c.Surplus.OnSoCPercent <= 100 && c.Surplus.OffSoCPercent > c.Surplus.OnSoCPercent {
+			return errors.New("--surplus.off-soc must not exceed --surplus.on-soc")
+		}
+		if c.Surplus.MinOn < 0 {
+			return errors.New("--surplus.min-on must not be negative")
+		}
+		if c.Surplus.MinOff < 0 {
+			return errors.New("--surplus.min-off must not be negative")
+		}
+		if c.Surplus.MaxAge <= 0 {
+			return errors.New("--surplus.max-age must be positive")
+		}
 	}
 	return nil
 }
@@ -357,6 +448,15 @@ func envInt(lookup func(string) (string, bool), key string, def int) int {
 	if v, ok := lookup(key); ok && v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
+		}
+	}
+	return def
+}
+
+func envFloat(lookup func(string) (string, bool), key string, def float64) float64 {
+	if v, ok := lookup(key); ok && v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
 		}
 	}
 	return def

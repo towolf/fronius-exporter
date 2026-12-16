@@ -27,6 +27,7 @@ func New(opts Options) *Collector {
 		enableInternal:      opts.EnableInternal,
 		scrapeTimeout:       opts.ScrapeTimeout,
 		invLabelID:          opts.InverterLabelID,
+		surplus:             opts.Surplus,
 		logger:              opts.Logger,
 		errCounters:         make(map[errKey]float64),
 		lastCounters:        make(map[counterKey]float64),
@@ -46,6 +47,8 @@ func New(opts Options) *Collector {
 	c.up = reg("up", "[exporter] Whether the last scrape of the given Fronius data source succeeded (1=up, 0=down).", "source")
 	c.scrapeDuration = reg("scrape_duration_seconds", "[exporter] Duration of the Fronius scrape in seconds.", "source")
 	c.scrapeErrors = reg("scrape_errors_total", "[exporter] Total number of scrape errors by source and component.", "source", "component")
+	c.surplusAvailable = reg("surplus_available", "[exporter] Whether computed PV surplus energy is currently available for controllable loads (1=available, 0=unavailable).")
+	c.surplusPowerWatts = reg("surplus_power_watts", "[exporter] Computed net PV surplus power available after household load in Watts (positive = surplus to grid/battery, negative = deficit).")
 
 	// Site power flow
 	c.siteInfo = reg("site_info", "[solar_api] Site operating mode and meter location metadata.", "mode", "meter_location")

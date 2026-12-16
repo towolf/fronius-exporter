@@ -47,7 +47,7 @@ Passing `--host` automatically targets:
 - Modbus TCP: `192.168.1.50:502` (Inverter Unit ID `1`, Smart Meter Unit ID `200`, SunSpec base `40000`)
 - Solar API v1: `http://192.168.1.50`
 
-Metrics are served at `http://localhost:9184/metrics` and health at `http://localhost:9184/healthz`.
+Metrics are served at `http://localhost:9184/metrics`, PV surplus status at `http://localhost:9184/surplus`, and health at `http://localhost:9184/healthz`.
 
 ### Modes
 
@@ -94,6 +94,15 @@ Every flag can also be set via an environment variable (`FRONIUS_*`). CLI flags 
 | `--internal-api.auth-user` | `FRONIUS_AUTH_USER` | `customer` | GEN24 WebUI Digest auth username for authenticated config endpoints |
 | `--internal-api.auth-password` | `FRONIUS_AUTH_PASSWORD` | `""` | GEN24 WebUI Digest auth password; when set with `--internal-api.enabled`, scrapes `/api/config/{batteries,powerunit}` and `/api/commands/*` |
 | `--internal-api.config-cache-ttl` | `FRONIUS_INTERNAL_API_CONFIG_CACHE_TTL` | `30m` | Cache TTL for slow-changing GEN24 status/config/command endpoints |
+| `--surplus.path` | `FRONIUS_SURPLUS_PATH` | `/surplus` | HTTP path for PV surplus JSON endpoint (empty disables endpoint) |
+| `--surplus.on-watts` | `FRONIUS_SURPLUS_ON_WATTS` | `400` | Minimum PV surplus power (W) to activate surplus |
+| `--surplus.off-watts` | `FRONIUS_SURPLUS_OFF_WATTS` | `-100` | Net PV surplus power (W) below which surplus deactivates |
+| `--surplus.off-import-watts` | `FRONIUS_SURPLUS_OFF_IMPORT_WATTS` | `100` | Grid import power (W) above which surplus deactivates |
+| `--surplus.on-soc` | `FRONIUS_SURPLUS_ON_SOC` | `90` | Min battery SoC (%) to treat battery-charging PV excess as surplus (`>100` = grid export only) |
+| `--surplus.off-soc` | `FRONIUS_SURPLUS_OFF_SOC` | `80` | Battery SoC (%) below which surplus deactivates when not exporting to grid |
+| `--surplus.min-on` | `FRONIUS_SURPLUS_MIN_ON` | `10m` | Minimum duration surplus stays ON once activated (compressor protection) |
+| `--surplus.min-off` | `FRONIUS_SURPLUS_MIN_OFF` | `5m` | Minimum duration surplus stays OFF once deactivated |
+| `--surplus.max-age` | `FRONIUS_SURPLUS_MAX_AGE` | `60s` | Max age of cached scrape data before `/surplus` triggers a fallback scrape |
 
 ## Sign Conventions & Label Alignment
 
@@ -122,6 +131,75 @@ increase(fronius_mppt_energy_watthours_total{module="4"}[30d])
 # Daily grid import & export (kWh)
 increase(fronius_meter_energy_import_watthours_total{meter="0"}[24h]) / 1000
 increase(fronius_meter_energy_export_watthours_total{meter="0"}[24h]) / 1000
+```
+
+## PV Surplus Endpoint (`/surplus`)
+
+For smart plugs (such as an ESPHome-flashed **Nous A1T** driving a dehumidifier), the exporter serves a lightweight JSON endpoint at `GET /surplus` and exposes `fronius_surplus_available` and `fronius_surplus_power_watts` as Prometheus metrics.
+
+- **Zero extra inverter load**: reuses the latest Prometheus scrape snapshot as long as it is younger than `--surplus.max-age` (default `60s`), falling back to a single serialized on-demand scrape if stale.
+- **Hysteresis & compressor protection**: activates when `grid_export >= --surplus.on-watts`, or when `battery_soc >= --surplus.on-soc` and net PV excess (`-grid_power - battery_power`) `>= --surplus.on-watts` without grid import. Enforces `--surplus.min-on` and `--surplus.min-off` hold timers.
+- **Fail-safe**: immediately turns OFF (bypassing `min-on`) if the inverter enters off-grid emergency `backup_mode`, and returns HTTP `503` with `"surplus": false, "stale": true` if inverter telemetry is unavailable or stale.
+
+Example response (`HTTP 200 OK`):
+
+```json
+{
+  "surplus": true,
+  "state": "ON",
+  "reason": "grid_export",
+  "surplus_watts": 3148.5,
+  "grid_power_watts": -1250.5,
+  "grid_export_watts": 1250.5,
+  "pv_power_watts": 6307,
+  "load_power_watts": 1137,
+  "battery_power_watts": -1898,
+  "battery_soc_percent": 68.4,
+  "backup_mode": false,
+  "stale": false,
+  "age_seconds": 4.2,
+  "hold_remaining_seconds": 540,
+  "updated_at": "2026-12-16T20:38:37Z"
+}
+```
+
+### Example ESPHome Snippet (Nous A1T / ESP8266)
+
+```yaml
+http_request:
+  verify_ssl: false
+  timeout: 5s
+
+binary_sensor:
+  - platform: template
+    id: pv_surplus
+    name: "PV Surplus Available"
+    on_press:
+      - switch.turn_on: relay
+    on_release:
+      - switch.turn_off: relay
+
+interval:
+  - interval: 30s
+    then:
+      - http_request.get:
+          url: http://<exporter-host>:9184/surplus
+          capture_response: true
+          max_response_buffer_size: 1024
+          on_response:
+            then:
+              - lambda: |-
+                  if (response->status_code != 200) {
+                    id(pv_surplus).publish_state(false);
+                    return;
+                  }
+                  json::parse_json(body, [](JsonObject root) -> bool {
+                    id(pv_surplus).publish_state(root["surplus"] | false);
+                    return true;
+                  });
+          on_error:
+            then:
+              - lambda: 'id(pv_surplus).publish_state(false);'
 ```
 
 ## Deployment & Grafana Dashboard
