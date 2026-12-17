@@ -102,6 +102,8 @@ Every flag can also be set via an environment variable (`FRONIUS_*`). CLI flags 
 | `--surplus.off-soc` | `FRONIUS_SURPLUS_OFF_SOC` | `80` | Battery SoC (%) below which surplus deactivates when not exporting to grid |
 | `--surplus.min-on` | `FRONIUS_SURPLUS_MIN_ON` | `10m` | Minimum duration surplus stays ON once activated (compressor protection) |
 | `--surplus.min-off` | `FRONIUS_SURPLUS_MIN_OFF` | `5m` | Minimum duration surplus stays OFF once deactivated |
+| `--surplus.on-delay` | `FRONIUS_SURPLUS_ON_DELAY` | `3m` | Minimum continuous duration surplus conditions must hold before turning ON (filters Smart Meter / inverter regulation spikes & brief cloud gaps) |
+| `--surplus.off-delay` | `FRONIUS_SURPLUS_OFF_DELAY` | `1m` | Minimum continuous duration deficit/import must hold before turning OFF (rides through brief load/meter blips) |
 | `--surplus.max-age` | `FRONIUS_SURPLUS_MAX_AGE` | `60s` | Max age of cached scrape data before `/surplus` triggers a fallback scrape |
 
 ## Sign Conventions & Label Alignment
@@ -138,8 +140,8 @@ increase(fronius_meter_energy_export_watthours_total{meter="0"}[24h]) / 1000
 For smart plugs (such as an ESPHome-flashed **Nous A1T** driving a dehumidifier), the exporter serves a lightweight JSON endpoint at `GET /surplus` and exposes `fronius_surplus_available` and `fronius_surplus_power_watts` as Prometheus metrics.
 
 - **Zero extra inverter load**: reuses the latest Prometheus scrape snapshot as long as it is younger than `--surplus.max-age` (default `60s`), falling back to a single serialized on-demand scrape if stale.
-- **Hysteresis & compressor protection**: activates when `grid_export >= --surplus.on-watts`, or when `battery_soc >= --surplus.on-soc` and net PV excess (`-grid_power - battery_power`) `>= --surplus.on-watts` without grid import. Enforces `--surplus.min-on` and `--surplus.min-off` hold timers.
-- **Fail-safe**: immediately turns OFF (bypassing `min-on`) if the inverter enters off-grid emergency `backup_mode`, and returns HTTP `503` with `"surplus": false, "stale": true` if inverter telemetry is unavailable or stale.
+- **Sustained surplus & spike rejection**: activates only when the battery is not actively discharging (`<= 50 W`) and either `grid_export >= --surplus.on-watts` (with net PV surplus `>= --surplus.on-watts`) or `battery_soc >= --surplus.on-soc` with net PV excess (`-grid_power - battery_power`) `>= --surplus.on-watts` and no grid import—and those conditions persist continuously for at least `--surplus.on-delay` (default `3m`). Deactivation similarly requires `--surplus.off-delay` (default `1m`) of sustained deficit/import after `--surplus.min-on`, alongside `--surplus.min-off` compressor hold timers.
+- **Fail-safe**: immediately turns OFF (bypassing `min-on` and `off-delay`) if the inverter enters off-grid emergency `backup_mode`, and returns HTTP `503` with `"surplus": false, "stale": true` if inverter telemetry is unavailable or stale.
 
 Example response (`HTTP 200 OK`):
 
@@ -159,6 +161,7 @@ Example response (`HTTP 200 OK`):
   "stale": false,
   "age_seconds": 4.2,
   "hold_remaining_seconds": 540,
+  "delay_remaining_seconds": 0,
   "updated_at": "2026-12-16T20:38:37Z"
 }
 ```

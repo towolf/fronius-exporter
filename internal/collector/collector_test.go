@@ -1011,6 +1011,7 @@ func TestCounterMonotonicGuard(t *testing.T) {
 
 func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
 	// 1. After a Prometheus scrape, SurplusStatus reuses cached snapshot with zero extra inverter calls.
+	// With default OnDelay (3m), a single scrape holds OFF in on_delay until sustained.
 	mb := &fakeModbus{snap: sampleModbusSnapshot()}
 	sol := &fakeSolar{snap: sampleSolarSnapshot(), internal: sampleInternalSnapshot()}
 	col := New(Options{
@@ -1027,8 +1028,8 @@ func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Gather failed: %v", err)
 	}
-	if v, ok := findMetricValue(t, families, "fronius_surplus_available", nil); !ok || v != 1 {
-		t.Errorf("fronius_surplus_available = %v (ok=%v), want 1", v, ok)
+	if v, ok := findMetricValue(t, families, "fronius_surplus_available", nil); !ok || v != 0 {
+		t.Errorf("fronius_surplus_available on first scrape = %v (ok=%v), want 0 (on_delay)", v, ok)
 	}
 	if v, ok := findMetricValue(t, families, "fronius_surplus_power_watts", nil); !ok || v != 3148.5 {
 		t.Errorf("fronius_surplus_power_watts = %v (ok=%v), want 3148.5", v, ok)
@@ -1040,8 +1041,8 @@ func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
 		t.Errorf("cached SurplusStatus triggered extra scrapes: modbus %d->%d, solar %d->%d",
 			mbBefore, mb.calls, solBefore, sol.calls)
 	}
-	if !st.Surplus || st.Stale || st.Reason != "grid_export" {
-		t.Errorf("cached SurplusStatus = %+v, want ON/fresh/grid_export", st)
+	if st.Surplus || st.Stale || st.Reason != "on_delay" || st.DelayRemainingSeconds <= 0 {
+		t.Errorf("cached SurplusStatus = %+v, want OFF/fresh/on_delay with delay>0", st)
 	}
 	if st.BatterySoCPercent == nil || *st.BatterySoCPercent != 68.4 {
 		t.Errorf("BatterySoCPercent = %v, want 68.4", st.BatterySoCPercent)
@@ -1052,9 +1053,11 @@ func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
 
 	// 2. Cold cache triggers a single on-demand fallback scrape (Modbus-only mode also works).
 	mbOnly := &fakeModbus{snap: sampleModbusSnapshot()}
+	immediateCfg := surplus.DefaultConfig()
+	immediateCfg.OnDelay = 0
 	colModbusOnly := New(Options{
 		Modbus:  mbOnly,
-		Surplus: surplus.NewEvaluator(surplus.DefaultConfig()),
+		Surplus: surplus.NewEvaluator(immediateCfg),
 	})
 	st2 := colModbusOnly.SurplusStatus(context.Background())
 	if mbOnly.calls != 1 {

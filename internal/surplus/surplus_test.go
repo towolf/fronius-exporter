@@ -15,6 +15,8 @@ func ptrB(v bool) *bool       { return &v }
 
 func TestEvaluatorGridExportAndHysteresis(t *testing.T) {
 	cfg := DefaultConfig()
+	cfg.OnDelay = 0
+	cfg.OffDelay = 0
 	eval := NewEvaluator(cfg)
 	t0 := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 
@@ -98,6 +100,8 @@ func TestEvaluatorBatterySoCSurplus(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MinOn = 2 * time.Minute
 	cfg.MinOff = 1 * time.Minute
+	cfg.OnDelay = 0
+	cfg.OffDelay = 0
 	eval := NewEvaluator(cfg)
 	now := time.Date(2026, 7, 1, 10, 0, 0, 0, time.UTC)
 
@@ -164,6 +168,8 @@ func TestEvaluatorLowSoCTurnOffWhenNotExporting(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MinOn = 0
 	cfg.MinOff = 0
+	cfg.OnDelay = 0
+	cfg.OffDelay = 0
 	eval := NewEvaluator(cfg)
 	now := time.Date(2026, 7, 1, 11, 0, 0, 0, time.UTC)
 
@@ -192,6 +198,8 @@ func TestEvaluatorLowSoCTurnOffWhenNotExporting(t *testing.T) {
 func TestEvaluatorBackupModeImmediateOff(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MinOn = 10 * time.Minute
+	cfg.OnDelay = 0
+	cfg.OffDelay = 1 * time.Minute
 	eval := NewEvaluator(cfg)
 	now := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 
@@ -200,7 +208,7 @@ func TestEvaluatorBackupModeImmediateOff(t *testing.T) {
 		t.Fatalf("expected ON, got %+v", st)
 	}
 
-	// 5 seconds later, off-grid backup mode activates -> must turn OFF immediately despite MinOn.
+	// 5 seconds later, off-grid backup mode activates -> must turn OFF immediately despite MinOn and OffDelay.
 	now = now.Add(5 * time.Second)
 	st = eval.Update(Telemetry{GridPowerW: ptrF(-1000), BackupMode: true}, now)
 	if st.Surplus || st.Reason != "backup_mode" || !st.BackupMode {
@@ -212,6 +220,8 @@ func TestEvaluatorStaleFailSafeAndRecovery(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MaxAge = 60 * time.Second
 	cfg.MinOn = 10 * time.Minute
+	cfg.OnDelay = 0
+	cfg.OffDelay = 0
 	eval := NewEvaluator(cfg)
 	t0 := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 
@@ -234,7 +244,9 @@ func TestEvaluatorStaleFailSafeAndRecovery(t *testing.T) {
 }
 
 func TestEvaluatorSanitizesNaN(t *testing.T) {
-	eval := NewEvaluator(DefaultConfig())
+	cfg := DefaultConfig()
+	cfg.OnDelay = 0
+	eval := NewEvaluator(cfg)
 	now := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 
 	// NaN GridPowerW is invalid and ignored.
@@ -254,6 +266,206 @@ func TestEvaluatorSanitizesNaN(t *testing.T) {
 	}
 	if _, err := json.Marshal(st); err != nil {
 		t.Fatalf("json.Marshal failed: %v", err)
+	}
+}
+
+func TestEvaluatorRejectsBatteryDischargeOvershoot(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.OnDelay = 0
+	cfg.OffDelay = 0
+	eval := NewEvaluator(cfg)
+	now := time.Date(2026, 12, 17, 7, 2, 15, 0, time.UTC)
+
+	// Nighttime load drop-off: battery discharging 592 W spills -480 W briefly into grid.
+	// Net surplus is -112 W (deficit) and battery is discharging -> must NOT activate.
+	st := eval.Update(Telemetry{
+		GridPowerW:    ptrF(-480),
+		PVPowerW:      ptrF(0.9),
+		BatteryPowerW: ptrF(592),
+		BatterySoCPct: ptrF(38.4),
+	}, now)
+	if st.Surplus || st.Reason != "insufficient_surplus" {
+		t.Fatalf("battery discharge overshoot = %+v, want OFF/insufficient_surplus", st)
+	}
+
+	// Timestamp-skewed load drop-off: GridPowerW=-1580 W, BatteryPowerW=+868 W gives
+	// apparent surplusW=+712 W, but battery is heavily discharging -> must NOT activate.
+	now = now.Add(15 * time.Second)
+	st = eval.Update(Telemetry{
+		GridPowerW:    ptrF(-1580),
+		PVPowerW:      ptrF(195),
+		BatteryPowerW: ptrF(868),
+		BatterySoCPct: ptrF(13.3),
+	}, now)
+	if st.Surplus || st.Reason != "insufficient_surplus" {
+		t.Fatalf("skewed battery discharge overshoot = %+v, want OFF/insufficient_surplus", st)
+	}
+
+	// Minor battery idle jitter (+20 W <= 50 W) with genuine export 600 W (surplus 580 W >= 400 W) -> activates.
+	now = now.Add(15 * time.Second)
+	st = eval.Update(Telemetry{
+		GridPowerW:    ptrF(-600),
+		PVPowerW:      ptrF(900),
+		BatteryPowerW: ptrF(20),
+		BatterySoCPct: ptrF(100),
+	}, now)
+	if !st.Surplus || st.Reason != "grid_export" {
+		t.Fatalf("genuine export with minor idle jitter = %+v, want ON/grid_export", st)
+	}
+}
+
+func TestEvaluatorOnDelayFiltersSpikesAndPulsingLoads(t *testing.T) {
+	cfg := DefaultConfig() // OnDelay = 3m, OffDelay = 1m
+	eval := NewEvaluator(cfg)
+	now := time.Date(2026, 12, 11, 10, 51, 0, 0, time.UTC)
+
+	// Pulsing induction stove pattern: alternating -900 W export and +2 W import every 15s.
+	for i := 0; i < 12; i++ {
+		gridW := -900.0
+		if i%2 == 1 {
+			gridW = 2.0
+		}
+		st := eval.Update(Telemetry{
+			GridPowerW:    ptrF(gridW),
+			BatteryPowerW: ptrF(0),
+			BatterySoCPct: ptrF(26),
+		}, now)
+		if st.Surplus {
+			t.Fatalf("step %d (gridW=%v): pulsing load must not activate surplus: %+v", i, gridW, st)
+		}
+		if i%2 == 0 {
+			if st.Reason != "on_delay" || st.DelayRemainingSeconds != 180 {
+				t.Fatalf("step %d: got reason=%q delay=%d, want on_delay/180", i, st.Reason, st.DelayRemainingSeconds)
+			}
+		} else {
+			if st.Reason != "insufficient_surplus" || st.DelayRemainingSeconds != 0 {
+				t.Fatalf("step %d: got reason=%q delay=%d, want insufficient_surplus/0", i, st.Reason, st.DelayRemainingSeconds)
+			}
+		}
+		now = now.Add(15 * time.Second)
+	}
+
+	// Brief 2m 30s export burst (< 3m OnDelay) followed by return to 0 W -> must never activate.
+	for i := 0; i < 10; i++ { // 0s..135s elapsed (< 180s)
+		st := eval.Update(Telemetry{
+			GridPowerW:    ptrF(-750),
+			BatteryPowerW: ptrF(0),
+			BatterySoCPct: ptrF(50),
+		}, now)
+		if st.Surplus || st.Reason != "on_delay" {
+			t.Fatalf("burst step %d: got %+v, want OFF/on_delay", i, st)
+		}
+		now = now.Add(15 * time.Second)
+	}
+	st := eval.Update(Telemetry{GridPowerW: ptrF(50), BatteryPowerW: ptrF(-500), BatterySoCPct: ptrF(50)}, now)
+	if st.Surplus || st.Reason != "insufficient_surplus" || st.DelayRemainingSeconds != 0 {
+		t.Fatalf("after burst ended: got %+v, want OFF/insufficient_surplus/delay=0", st)
+	}
+
+	// Sustained genuine export for full 3m OnDelay -> activates cleanly on the 180s mark.
+	now = now.Add(15 * time.Second)
+	start := now
+	for elapsed := time.Duration(0); elapsed < cfg.OnDelay; elapsed += 15 * time.Second {
+		ts := start.Add(elapsed)
+		st = eval.Update(Telemetry{
+			GridPowerW:    ptrF(-600),
+			BatteryPowerW: ptrF(-1),
+			BatterySoCPct: ptrF(100),
+		}, ts)
+		wantDelay := int((cfg.OnDelay - elapsed).Seconds())
+		if st.Surplus || st.Reason != "on_delay" || st.DelayRemainingSeconds != wantDelay {
+			t.Fatalf("sustained at +%v: got surplus=%v reason=%q delay=%d, want false/on_delay/%d",
+				elapsed, st.Surplus, st.Reason, st.DelayRemainingSeconds, wantDelay)
+		}
+	}
+	st = eval.Update(Telemetry{
+		GridPowerW:    ptrF(-600),
+		BatteryPowerW: ptrF(-1),
+		BatterySoCPct: ptrF(100),
+	}, start.Add(cfg.OnDelay))
+	if !st.Surplus || st.State != "ON" || st.Reason != "grid_export" || st.DelayRemainingSeconds != 0 {
+		t.Fatalf("at OnDelay expiry: got %+v, want ON/grid_export/delay=0", st)
+	}
+}
+
+func TestEvaluatorOffDelayRidesThroughBriefBlips(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MinOn = 2 * time.Minute
+	cfg.MinOff = 2 * time.Minute
+	cfg.OnDelay = 1 * time.Minute
+	cfg.OffDelay = 1 * time.Minute
+	eval := NewEvaluator(cfg)
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+
+	// Activate after 1m OnDelay.
+	for i := 0; i <= 4; i++ {
+		eval.Update(Telemetry{GridPowerW: ptrF(-600), BatteryPowerW: ptrF(-2), BatterySoCPct: ptrF(100)}, now)
+		now = now.Add(15 * time.Second)
+	}
+	// Advance past MinOn (2m) with steady surplus.
+	for i := 0; i < 8; i++ {
+		st := eval.Update(Telemetry{GridPowerW: ptrF(-600), BatteryPowerW: ptrF(-2), BatterySoCPct: ptrF(100)}, now)
+		if !st.Surplus {
+			t.Fatalf("expected steady ON, got %+v", st)
+		}
+		now = now.Add(15 * time.Second)
+	}
+
+	// Single 15s load spike (+1000 W grid import) -> held ON by off_delay, then recovers cleanly!
+	st := eval.Update(Telemetry{GridPowerW: ptrF(1000), BatteryPowerW: ptrF(-2), BatterySoCPct: ptrF(100)}, now)
+	if !st.Surplus || st.Reason != "off_delay" || st.DelayRemainingSeconds != 60 {
+		t.Fatalf("brief grid import blip = %+v, want ON/off_delay/60s", st)
+	}
+	now = now.Add(15 * time.Second)
+	st = eval.Update(Telemetry{GridPowerW: ptrF(-550), BatteryPowerW: ptrF(-2), BatterySoCPct: ptrF(100)}, now)
+	if !st.Surplus || st.Reason != "grid_export" || st.DelayRemainingSeconds != 0 {
+		t.Fatalf("recovery after brief blip = %+v, want ON/grid_export/0s", st)
+	}
+
+	// Real sustained cloud / grid import for full 1m OffDelay -> turns OFF at 60s.
+	now = now.Add(15 * time.Second)
+	cloudStart := now
+	for elapsed := time.Duration(0); elapsed < cfg.OffDelay; elapsed += 15 * time.Second {
+		st = eval.Update(Telemetry{GridPowerW: ptrF(300), BatteryPowerW: ptrF(0), BatterySoCPct: ptrF(100)}, cloudStart.Add(elapsed))
+		if !st.Surplus || st.Reason != "off_delay" {
+			t.Fatalf("cloud at +%v = %+v, want ON/off_delay", elapsed, st)
+		}
+	}
+	st = eval.Update(Telemetry{GridPowerW: ptrF(300), BatteryPowerW: ptrF(0), BatterySoCPct: ptrF(100)}, cloudStart.Add(cfg.OffDelay))
+	if st.Surplus || st.Reason != "grid_import" || st.DelayRemainingSeconds != 0 {
+		t.Fatalf("cloud at OffDelay expiry = %+v, want OFF/grid_import/0s", st)
+	}
+
+	// While inside MinOff (2m), sustained surplus starts 1m before MinOff ends:
+	// OnDelay (1m) elapses concurrently with MinOff so it activates right when MinOff expires.
+	offAt := cloudStart.Add(cfg.OffDelay)
+	for elapsed := 60 * time.Second; elapsed < cfg.MinOff; elapsed += 15 * time.Second {
+		st = eval.Update(Telemetry{GridPowerW: ptrF(-700), BatteryPowerW: ptrF(-2), BatterySoCPct: ptrF(100)}, offAt.Add(elapsed))
+		if st.Surplus || st.Reason != "min_off_hold" {
+			t.Fatalf("during min_off at +%v = %+v, want OFF/min_off_hold", elapsed, st)
+		}
+	}
+	st = eval.Update(Telemetry{GridPowerW: ptrF(-700), BatteryPowerW: ptrF(-2), BatterySoCPct: ptrF(100)}, offAt.Add(cfg.MinOff))
+	if !st.Surplus || st.Reason != "grid_export" {
+		t.Fatalf("at min_off expiry with sustained surplus = %+v, want ON/grid_export", st)
+	}
+}
+
+func TestEvaluatorStaleResetsOnDelay(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MaxAge = 60 * time.Second
+	cfg.OnDelay = 2 * time.Minute
+	eval := NewEvaluator(cfg)
+	t0 := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
+
+	st := eval.Update(Telemetry{GridPowerW: ptrF(-800)}, t0)
+	if st.Surplus || st.Reason != "on_delay" {
+		t.Fatalf("initial sample = %+v, want OFF/on_delay", st)
+	}
+	// Gap > MaxAge (90s) resets onPendingSince so a later spike doesn't inherit old pending start.
+	st = eval.Update(Telemetry{GridPowerW: ptrF(-800)}, t0.Add(90*time.Second))
+	if st.Surplus || st.Reason != "on_delay" || st.DelayRemainingSeconds != 120 {
+		t.Fatalf("after stale gap = %+v, want OFF/on_delay/120s", st)
 	}
 }
 

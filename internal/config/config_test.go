@@ -49,6 +49,8 @@ func TestParseEnvAndCLIOverride(t *testing.T) {
 		"FRONIUS_SURPLUS_OFF_SOC":               "85",
 		"FRONIUS_SURPLUS_MIN_ON":                "15m",
 		"FRONIUS_SURPLUS_MIN_OFF":               "3m",
+		"FRONIUS_SURPLUS_ON_DELAY":              "4m",
+		"FRONIUS_SURPLUS_OFF_DELAY":             "45s",
 		"FRONIUS_SURPLUS_MAX_AGE":               "45s",
 	}
 	cfg, err := Parse([]string{"--log.level", "warn"}, mapLookup(env), &bytes.Buffer{})
@@ -97,6 +99,9 @@ func TestParseEnvAndCLIOverride(t *testing.T) {
 	if cfg.Surplus.MinOn != 15*time.Minute || cfg.Surplus.MinOff != 3*time.Minute || cfg.Surplus.MaxAge != 45*time.Second {
 		t.Errorf("Surplus durations = (%v, %v, %v), want (15m, 3m, 45s)", cfg.Surplus.MinOn, cfg.Surplus.MinOff, cfg.Surplus.MaxAge)
 	}
+	if cfg.Surplus.OnDelay != 4*time.Minute || cfg.Surplus.OffDelay != 45*time.Second {
+		t.Errorf("Surplus delays = (%v, %v), want (4m, 45s)", cfg.Surplus.OnDelay, cfg.Surplus.OffDelay)
+	}
 }
 
 func TestParseValidationErrors(t *testing.T) {
@@ -139,6 +144,14 @@ func TestParseValidationErrors(t *testing.T) {
 		{
 			name: "surplus off soc exceeds on soc",
 			args: []string{"--host", "192.168.1.5", "--surplus.on-soc", "80", "--surplus.off-soc", "90"},
+		},
+		{
+			name: "surplus negative on-delay",
+			args: []string{"--host", "192.168.1.5", "--surplus.on-delay", "-10s"},
+		},
+		{
+			name: "surplus negative off-delay",
+			args: []string{"--host", "192.168.1.5", "--surplus.off-delay", "-5s"},
 		},
 	}
 

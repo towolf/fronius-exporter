@@ -25,6 +25,13 @@ type Config struct {
 	MinOn time.Duration
 	// MinOff is the minimum duration surplus stays OFF once deactivated.
 	MinOff time.Duration
+	// OnDelay is the minimum continuous duration turn-on surplus conditions must hold
+	// before activating surplus, filtering out brief Smart Meter / inverter regulation spikes
+	// and fleeting cloud gaps.
+	OnDelay time.Duration
+	// OffDelay is the minimum continuous duration turn-off conditions must hold before
+	// deactivating surplus (after MinOn), riding through brief transient load/meter blips.
+	OffDelay time.Duration
 	// MaxAge is the maximum age of cached telemetry before it is considered stale.
 	MaxAge time.Duration
 }
@@ -40,6 +47,8 @@ func DefaultConfig() Config {
 		OffSoCPercent:  80,
 		MinOn:          10 * time.Minute,
 		MinOff:         5 * time.Minute,
+		OnDelay:        3 * time.Minute,
+		OffDelay:       1 * time.Minute,
 		MaxAge:         60 * time.Second,
 	}
 }
@@ -47,6 +56,10 @@ func DefaultConfig() Config {
 // maxGridImportForBatterySurplus allows minor GEN24 Smart Meter control jitter
 // around 0 W while charging the battery from PV.
 const maxGridImportForBatterySurplus = 50.0
+
+// maxBatteryDischargeForSurplus allows minor battery idle/standby jitter around 0 W
+// while rejecting battery-discharge overshoot spikes spilling briefly into the grid.
+const maxBatteryDischargeForSurplus = 50.0
 
 // Telemetry holds the latest inverter/meter/battery snapshot needed to decide surplus.
 type Telemetry struct {
@@ -88,23 +101,26 @@ type Status struct {
 	Stale                    bool       `json:"stale"`
 	AgeSeconds               *float64   `json:"age_seconds,omitempty"`
 	HoldRemainingSeconds     int        `json:"hold_remaining_seconds"`
+	DelayRemainingSeconds    int        `json:"delay_remaining_seconds"`
 	UpdatedAt                *time.Time `json:"updated_at,omitempty"`
 }
 
-// Evaluator maintains stateful hysteresis and minimum on/off hold timers for PV surplus.
+// Evaluator maintains stateful hysteresis, sustain/debounce delays, and minimum on/off hold timers for PV surplus.
 type Evaluator struct {
 	cfg Config
 	now func() time.Time
 
-	mu             sync.Mutex
-	hasData        bool
-	telemetry      Telemetry
-	surplusWatts   float64
-	gridExportW    float64
-	updatedAt      time.Time
-	active         bool
-	reason         string
-	lastTransition time.Time
+	mu              sync.Mutex
+	hasData         bool
+	telemetry       Telemetry
+	surplusWatts    float64
+	gridExportW     float64
+	updatedAt       time.Time
+	active          bool
+	reason          string
+	lastTransition  time.Time
+	onPendingSince  time.Time
+	offPendingSince time.Time
 }
 
 // NewEvaluator constructs an Evaluator with the given Config.
@@ -135,6 +151,8 @@ func (e *Evaluator) Update(t Telemetry, ts time.Time) Status {
 	if e.hasData && ts.Sub(e.updatedAt) > e.cfg.MaxAge {
 		e.active = false
 		e.lastTransition = time.Time{}
+		e.onPendingSince = time.Time{}
+		e.offPendingSince = time.Time{}
 	}
 
 	t = sanitizeTelemetry(t)
@@ -168,36 +186,60 @@ func (e *Evaluator) Update(t Telemetry, ts time.Time) Status {
 			e.active = false
 			e.lastTransition = ts
 		}
+		e.onPendingSince = time.Time{}
+		e.offPendingSince = time.Time{}
 		e.reason = "backup_mode"
 		return e.statusLocked(ts)
 	}
 
 	if !e.active {
-		wantOn, onReason := e.shouldTurnOn(gridExport, gridImport, surplusW, t.BatterySoCPct)
+		e.offPendingSince = time.Time{}
+		wantOn, onReason := e.shouldTurnOn(gridExport, gridImport, batW, surplusW, t.BatterySoCPct)
 		if wantOn {
-			if e.holdRemainingLocked(ts) > 0 {
+			if e.onPendingSince.IsZero() || ts.Before(e.onPendingSince) {
+				e.onPendingSince = ts
+			}
+			holdRem := e.holdRemainingLocked(ts)
+			delayRem := e.onDelayRemainingLocked(ts)
+			switch {
+			case holdRem > 0:
 				e.reason = "min_off_hold"
-			} else {
+			case delayRem > 0:
+				e.reason = "on_delay"
+			default:
 				e.active = true
 				e.lastTransition = ts
+				e.onPendingSince = time.Time{}
 				e.reason = onReason
 			}
 		} else {
+			e.onPendingSince = time.Time{}
 			e.reason = "insufficient_surplus"
 		}
 	} else {
+		e.onPendingSince = time.Time{}
 		wantOff, offReason := e.shouldTurnOff(gridExport, gridImport, surplusW, hasBattery, t.BatterySoCPct)
 		if wantOff {
-			if e.holdRemainingLocked(ts) > 0 {
+			if e.offPendingSince.IsZero() || ts.Before(e.offPendingSince) {
+				e.offPendingSince = ts
+			}
+			holdRem := e.holdRemainingLocked(ts)
+			delayRem := e.offDelayRemainingLocked(ts)
+			switch {
+			case holdRem > 0:
 				e.reason = "min_on_hold"
-			} else {
+			case delayRem > 0:
+				e.reason = "off_delay"
+			default:
 				e.active = false
 				e.lastTransition = ts
+				e.offPendingSince = time.Time{}
 				e.reason = offReason
 			}
 		} else {
+			e.offPendingSince = time.Time{}
 			// Refresh active reason to reflect current surplus source.
-			if gridExport >= e.cfg.OnWatts {
+			if gridExport >= e.cfg.OnWatts && surplusW >= e.cfg.OnWatts && batW <= maxBatteryDischargeForSurplus {
 				e.reason = "grid_export"
 			} else if t.BatterySoCPct != nil && *t.BatterySoCPct >= e.cfg.OnSoCPercent && surplusW >= 0 {
 				e.reason = "pv_surplus_high_soc"
@@ -210,8 +252,13 @@ func (e *Evaluator) Update(t Telemetry, ts time.Time) Status {
 	return e.statusLocked(ts)
 }
 
-func (e *Evaluator) shouldTurnOn(gridExport, gridImport, surplusW float64, socPct *float64) (bool, string) {
-	if gridExport >= e.cfg.OnWatts {
+func (e *Evaluator) shouldTurnOn(gridExport, gridImport, batW, surplusW float64, socPct *float64) (bool, string) {
+	// Reject activation while the battery is actively discharging: brief negative grid spikes
+	// during load step-downs are Smart Meter / inverter regulation overshoots, not PV surplus.
+	if batW > maxBatteryDischargeForSurplus {
+		return false, ""
+	}
+	if gridExport >= e.cfg.OnWatts && surplusW >= e.cfg.OnWatts {
 		return true, "grid_export"
 	}
 	if socPct != nil && e.cfg.OnSoCPercent <= 100 && *socPct >= e.cfg.OnSoCPercent {
@@ -276,6 +323,35 @@ func (e *Evaluator) holdRemainingLocked(now time.Time) time.Duration {
 	return rem
 }
 
+func (e *Evaluator) onDelayRemainingLocked(now time.Time) time.Duration {
+	if e.active || e.onPendingSince.IsZero() || e.cfg.OnDelay <= 0 {
+		return 0
+	}
+	rem := e.cfg.OnDelay - now.Sub(e.onPendingSince)
+	if rem < 0 {
+		return 0
+	}
+	return rem
+}
+
+func (e *Evaluator) offDelayRemainingLocked(now time.Time) time.Duration {
+	if !e.active || e.offPendingSince.IsZero() || e.cfg.OffDelay <= 0 {
+		return 0
+	}
+	rem := e.cfg.OffDelay - now.Sub(e.offPendingSince)
+	if rem < 0 {
+		return 0
+	}
+	return rem
+}
+
+func (e *Evaluator) delayRemainingLocked(now time.Time) time.Duration {
+	if e.active {
+		return e.offDelayRemainingLocked(now)
+	}
+	return e.onDelayRemainingLocked(now)
+}
+
 func (e *Evaluator) statusLocked(now time.Time) Status {
 	if !e.hasData {
 		return Status{
@@ -313,18 +389,22 @@ func (e *Evaluator) statusLocked(now time.Time) Status {
 		Stale:                    stale,
 		AgeSeconds:               &ageSec,
 		HoldRemainingSeconds:     int(math.Ceil(e.holdRemainingLocked(now).Seconds())),
+		DelayRemainingSeconds:    int(math.Ceil(e.delayRemainingLocked(now).Seconds())),
 		UpdatedAt:                &updated,
 	}
 
 	if stale {
 		// Fail safe when inverter data is stale: report OFF and reset active state so
-		// recovery evaluates cleanly without stale min_on_hold.
+		// recovery evaluates cleanly without stale min_on_hold or pending timers.
 		e.active = false
 		e.lastTransition = time.Time{}
+		e.onPendingSince = time.Time{}
+		e.offPendingSince = time.Time{}
 		st.Surplus = false
 		st.State = "OFF"
 		st.Reason = "stale_data"
 		st.HoldRemainingSeconds = 0
+		st.DelayRemainingSeconds = 0
 	}
 
 	return st

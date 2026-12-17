@@ -106,6 +106,8 @@ func main() {
 			OffSoCPercent:  cfg.Surplus.OffSoCPercent,
 			MinOn:          cfg.Surplus.MinOn,
 			MinOff:         cfg.Surplus.MinOff,
+			OnDelay:        cfg.Surplus.OnDelay,
+			OffDelay:       cfg.Surplus.OffDelay,
 			MaxAge:         cfg.Surplus.MaxAge,
 		})
 	}

@@ -40,6 +40,8 @@ type SurplusConfig struct {
 	OffSoCPercent  float64
 	MinOn          time.Duration
 	MinOff         time.Duration
+	OnDelay        time.Duration
+	OffDelay       time.Duration
 	MaxAge         time.Duration
 }
 
@@ -108,6 +110,8 @@ func DefaultConfig() Config {
 			OffSoCPercent:  80,
 			MinOn:          10 * time.Minute,
 			MinOff:         5 * time.Minute,
+			OnDelay:        3 * time.Minute,
+			OffDelay:       1 * time.Minute,
 			MaxAge:         60 * time.Second,
 		},
 	}
@@ -159,6 +163,8 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 		surplusOffSoC    = envFloat(lookupEnv, "FRONIUS_SURPLUS_OFF_SOC", cfg.Surplus.OffSoCPercent)
 		surplusMinOn     = envDuration(lookupEnv, "FRONIUS_SURPLUS_MIN_ON", cfg.Surplus.MinOn)
 		surplusMinOff    = envDuration(lookupEnv, "FRONIUS_SURPLUS_MIN_OFF", cfg.Surplus.MinOff)
+		surplusOnDelay   = envDuration(lookupEnv, "FRONIUS_SURPLUS_ON_DELAY", cfg.Surplus.OnDelay)
+		surplusOffDelay  = envDuration(lookupEnv, "FRONIUS_SURPLUS_OFF_DELAY", cfg.Surplus.OffDelay)
 		surplusMaxAge    = envDuration(lookupEnv, "FRONIUS_SURPLUS_MAX_AGE", cfg.Surplus.MaxAge)
 	)
 
@@ -196,6 +202,8 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 	fs.Float64Var(&surplusOffSoC, "surplus.off-soc", surplusOffSoC, "Battery SoC (%) below which surplus turns OFF when not exporting to grid (env: FRONIUS_SURPLUS_OFF_SOC)")
 	fs.DurationVar(&surplusMinOn, "surplus.min-on", surplusMinOn, "Minimum duration surplus stays ON once activated (compressor protection) (env: FRONIUS_SURPLUS_MIN_ON)")
 	fs.DurationVar(&surplusMinOff, "surplus.min-off", surplusMinOff, "Minimum duration surplus stays OFF once deactivated (env: FRONIUS_SURPLUS_MIN_OFF)")
+	fs.DurationVar(&surplusOnDelay, "surplus.on-delay", surplusOnDelay, "Minimum continuous duration surplus must persist before turning ON (env: FRONIUS_SURPLUS_ON_DELAY)")
+	fs.DurationVar(&surplusOffDelay, "surplus.off-delay", surplusOffDelay, "Minimum continuous duration deficit/import must persist before turning OFF (env: FRONIUS_SURPLUS_OFF_DELAY)")
 	fs.DurationVar(&surplusMaxAge, "surplus.max-age", surplusMaxAge, "Maximum age of cached scrape data before /surplus triggers a fallback scrape (env: FRONIUS_SURPLUS_MAX_AGE)")
 
 	if err := fs.Parse(args); err != nil {
@@ -275,6 +283,8 @@ func Parse(args []string, lookupEnv func(string) (string, bool), errOut io.Write
 			OffSoCPercent:  surplusOffSoC,
 			MinOn:          surplusMinOn,
 			MinOff:         surplusMinOff,
+			OnDelay:        surplusOnDelay,
+			OffDelay:       surplusOffDelay,
 			MaxAge:         surplusMaxAge,
 		},
 	}
@@ -362,6 +372,12 @@ func (c Config) Validate() error {
 		}
 		if c.Surplus.MinOff < 0 {
 			return errors.New("--surplus.min-off must not be negative")
+		}
+		if c.Surplus.OnDelay < 0 {
+			return errors.New("--surplus.on-delay must not be negative")
+		}
+		if c.Surplus.OffDelay < 0 {
+			return errors.New("--surplus.off-delay must not be negative")
 		}
 		if c.Surplus.MaxAge <= 0 {
 			return errors.New("--surplus.max-age must be positive")
