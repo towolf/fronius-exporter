@@ -85,6 +85,7 @@ func New(opts Options) *Collector {
 	c.invOperatingState = reg("inverter_operating_state", "[modbus] SunSpec inverter operating state (1=Off, 2=Sleeping, 3=Starting, 4=MPPT, 5=Throttled, 6=ShuttingDown, 7=Fault, 8=Standby).", "inverter")
 	c.invVendorState = reg("inverter_vendor_state", "[modbus] Fronius vendor-specific operating state from SunSpec.", "inverter")
 	c.invEvents = reg("inverter_events_bitmask", "[modbus] SunSpec inverter event bitmask.", "inverter", "register")
+	c.invEventFlagActive = reg("inverter_event_flag_active", "[modbus] Active decoded SunSpec/Fronius inverter event flags (only emitted when set, value=1).", "inverter", "register", "flag")
 	c.invDERType = reg("inverter_der_type", "[modbus] SunSpec Model 120 DER device type enum (4=PV, 82=PV+Storage).", "inverter")
 	c.invRatedPowerActive = reg("inverter_rated_power_active_watts", "[modbus] Inverter nameplate continuous active power rating in Watts (SunSpec Model 120).", "inverter")
 	c.invRatedPowerApparent = reg("inverter_rated_power_apparent_volt_amperes", "[modbus] Inverter nameplate continuous apparent power rating in VA (SunSpec Model 120).", "inverter")
@@ -197,6 +198,7 @@ func New(opts Options) *Collector {
 	c.meterEnergyExportApparent = reg("meter_energy_export_apparent_voltamperehours_total", "[modbus] Smart Meter lifetime apparent energy exported in VAh.", "meter")
 	c.meterEnergyReactive = reg("meter_energy_reactive_varhours_total", "[modbus; fallback: solar_api] Smart Meter lifetime reactive energy in VArh.", "meter", "quadrant")
 	c.meterEvents = reg("meter_events_bitmask", "[modbus] SunSpec Smart Meter event bitmask.", "meter")
+	c.meterEventFlagActive = reg("meter_event_flag_active", "[modbus] Active decoded SunSpec Smart Meter event flags (only emitted when set, value=1).", "meter", "flag")
 
 	// Ohmpilot
 	c.ohmpilotInfo = reg("ohmpilot_info", "[solar_api] Fronius Ohmpilot hardware metadata.", "ohmpilot", "manufacturer", "model", "serial", "hardware", "software")

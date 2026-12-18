@@ -94,12 +94,12 @@ func (c *Collector) emitModbusInverter(
 
 		emitUint16(ch, c.invOperatingState, m.State, invID)
 		emitUint16(ch, c.invVendorState, m.VendorState, invID)
-		emitUint32(ch, c.invEvents, m.Event1, invID, "evt1")
-		emitUint32(ch, c.invEvents, m.Event2, invID, "evt2")
-		emitUint32(ch, c.invEvents, m.VendorEvt1, invID, "vendor1")
-		emitUint32(ch, c.invEvents, m.VendorEvt2, invID, "vendor2")
-		emitUint32(ch, c.invEvents, m.VendorEvt3, invID, "vendor3")
-		emitUint32(ch, c.invEvents, m.VendorEvt4, invID, "vendor4")
+		c.emitInverterEventRegister(ch, invID, "evt1", m.Event1)
+		c.emitInverterEventRegister(ch, invID, "evt2", m.Event2)
+		c.emitInverterEventRegister(ch, invID, "vendor1", m.VendorEvt1)
+		c.emitInverterEventRegister(ch, invID, "vendor2", m.VendorEvt2)
+		c.emitInverterEventRegister(ch, invID, "vendor3", m.VendorEvt3)
+		c.emitInverterEventRegister(ch, invID, "vendor4", m.VendorEvt4)
 	}
 
 	if np := inv.Nameplate; np != nil {
@@ -242,6 +242,24 @@ func (c *Collector) emitModbusMeter(ch chan<- prometheus.Metric, md *modbusclien
 	c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveExpQ4, meterID, "export_q4")
 
 	emitUint32(ch, c.meterEvents, m.Events, meterID)
+	if m.Events != nil && *m.Events != 0 {
+		for _, flag := range modbusclient.DecodeMeterEvents(*m.Events) {
+			ch <- prometheus.MustNewConstMetric(c.meterEventFlagActive, prometheus.GaugeValue, 1, meterID, flag)
+		}
+	}
+}
+
+func (c *Collector) emitInverterEventRegister(ch chan<- prometheus.Metric, invID, register string, mask *uint32) {
+	if mask == nil {
+		return
+	}
+	emitUint32(ch, c.invEvents, mask, invID, register)
+	if *mask == 0 {
+		return
+	}
+	for _, flag := range modbusclient.DecodeInverterEvents(register, *mask) {
+		ch <- prometheus.MustNewConstMetric(c.invEventFlagActive, prometheus.GaugeValue, 1, invID, register, flag)
+	}
 }
 
 // normalizeMeterUnitID aligns Fronius Modbus meter unit IDs with Solar API device IDs:

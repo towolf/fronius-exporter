@@ -1145,4 +1145,29 @@ func TestModbusExtendedMetricsAndZeroActWhFallback(t *testing.T) {
 	if v, ok := findMetricValue(t, families, "fronius_storage_rate_revert_seconds", map[string]string{"storage": "0"}); !ok || v != 0 {
 		t.Errorf("fronius_storage_rate_revert_seconds = %v (ok=%v), want 0", v, ok)
 	}
+	// Normal operation (bitmasks=0) must emit zero decoded flag series.
+	if _, ok := findMetricValue(t, families, "fronius_inverter_event_flag_active", nil); ok {
+		t.Error("expected no fronius_inverter_event_flag_active series when bitmasks are 0")
+	}
+
+	// Active bits in inverter & meter bitmasks must emit human-readable decoded flags.
+	mb.snap.Inverter.Inverter.Event1 = ptrU32((1 << 0) | (1 << 10))
+	mb.snap.Inverter.Inverter.VendorEvt2 = ptrU32(1 << 12)
+	mb.snap.Meters[0].Meter.Events = ptrU32(1 << 6)
+	families2, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather 2 failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, families2, "fronius_inverter_event_flag_active", map[string]string{"inverter": "1", "register": "evt1", "flag": "GROUND_FAULT"}); !ok || v != 1 {
+		t.Errorf("GROUND_FAULT flag = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families2, "fronius_inverter_event_flag_active", map[string]string{"inverter": "1", "register": "evt1", "flag": "AC_OVER_VOLT"}); !ok || v != 1 {
+		t.Errorf("AC_OVER_VOLT flag = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families2, "fronius_inverter_event_flag_active", map[string]string{"inverter": "1", "register": "vendor2", "flag": "ARC_DETECTED"}); !ok || v != 1 {
+		t.Errorf("ARC_DETECTED flag = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families2, "fronius_meter_event_flag_active", map[string]string{"meter": "0", "flag": "OVER_VOLTAGE"}); !ok || v != 1 {
+		t.Errorf("meter OVER_VOLTAGE flag = %v (ok=%v), want 1", v, ok)
+	}
 }

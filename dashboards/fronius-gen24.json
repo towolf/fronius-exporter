@@ -4957,6 +4957,32 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Modbus Flags"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "green",
+                        "text": "OK"
+                      },
+                      "1": {
+                        "color": "red",
+                        "text": "Active"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -5016,6 +5042,15 @@
           "expr": "fronius_inverter_error_code",
           "legendFormat": "Error Code",
           "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum(fronius_inverter_events_bitmask) or vector(0)) + (sum(fronius_meter_events_bitmask) or vector(0))) > bool 0",
+          "legendFormat": "Modbus Flags",
+          "refId": "D"
         }
       ],
       "title": "Inverter Status",
@@ -8154,6 +8189,40 @@
                     ]
                   }
                 ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Bat Control"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "color": "green",
+                            "text": "Auto"
+                          },
+                          "1": {
+                            "color": "orange",
+                            "text": "Charge Lim"
+                          },
+                          "2": {
+                            "color": "orange",
+                            "text": "Discharge Lim"
+                          },
+                          "3": {
+                            "color": "orange",
+                            "text": "Both Lim"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -8221,6 +8290,15 @@
               "expr": "fronius_storage_rate_revert_seconds",
               "legendFormat": "Bat Revert",
               "refId": "D"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_storage_control_mode_bitmask",
+              "legendFormat": "Bat Control",
+              "refId": "E"
             }
           ],
           "title": "Modbus Control State",

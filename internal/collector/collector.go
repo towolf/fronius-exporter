@@ -103,6 +103,7 @@ type Collector struct {
 	invOperatingState       *prometheus.Desc
 	invVendorState          *prometheus.Desc
 	invEvents               *prometheus.Desc
+	invEventFlagActive      *prometheus.Desc
 	invDERType              *prometheus.Desc
 	invRatedPowerActive     *prometheus.Desc
 	invRatedPowerApparent   *prometheus.Desc
@@ -215,6 +216,7 @@ type Collector struct {
 	meterEnergyExportApparent *prometheus.Desc
 	meterEnergyReactive       *prometheus.Desc
 	meterEvents               *prometheus.Desc
+	meterEventFlagActive      *prometheus.Desc
 
 	// Ohmpilot metrics
 	ohmpilotInfo           *prometheus.Desc

@@ -629,6 +629,35 @@ func TestSunSpecProtocolEdgeCases(t *testing.T) {
 	}
 }
 
+func TestDecodeEventBitmasks(t *testing.T) {
+	if got := DecodeInverterEvents("evt1", 0); len(got) != 0 {
+		t.Errorf("evt1=0 -> %v, want empty", got)
+	}
+	evt1 := DecodeInverterEvents("evt1", (1<<0)|(1<<10)|(1<<20))
+	wantEvt1 := []string{"GROUND_FAULT", "AC_OVER_VOLT", "BIT_20"}
+	if fmt.Sprint(evt1) != fmt.Sprint(wantEvt1) {
+		t.Errorf("DecodeInverterEvents(evt1) = %v, want %v", evt1, wantEvt1)
+	}
+
+	vnd1 := DecodeInverterEvents("vendor1", (1<<0)|(1<<28))
+	wantVnd1 := []string{"INSULATION_FAULT", "FAN_FAULT"}
+	if fmt.Sprint(vnd1) != fmt.Sprint(wantVnd1) {
+		t.Errorf("DecodeInverterEvents(vendor1) = %v, want %v", vnd1, wantVnd1)
+	}
+
+	vnd2 := DecodeInverterEvents("vendor2", (1<<7)|(1<<12))
+	wantVnd2 := []string{"POWER_DERATING", "ARC_DETECTED"}
+	if fmt.Sprint(vnd2) != fmt.Sprint(wantVnd2) {
+		t.Errorf("DecodeInverterEvents(vendor2) = %v, want %v", vnd2, wantVnd2)
+	}
+
+	meter := DecodeMeterEvents((1 << 2) | (1 << 6) | (1 << 10))
+	wantMeter := []string{"POWER_FAILURE", "OVER_VOLTAGE", "BIT_10"}
+	if fmt.Sprint(meter) != fmt.Sprint(wantMeter) {
+		t.Errorf("DecodeMeterEvents = %v, want %v", meter, wantMeter)
+	}
+}
+
 // mockModbusHandler implements simonvetter/modbus.RequestHandler for real TCP socket tests.
 type mockModbusHandler struct {
 	reader *memReader
