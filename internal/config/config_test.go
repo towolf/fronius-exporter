@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 )
@@ -161,5 +162,48 @@ func TestParseValidationErrors(t *testing.T) {
 				t.Fatalf("expected error for case %q, got nil", tc.name)
 			}
 		})
+	}
+}
+
+func TestSettingsDiffAndRedaction(t *testing.T) {
+	env := map[string]string{
+		"FRONIUS_HOST":                 "192.168.188.66",
+		"FRONIUS_INTERNAL_API_ENABLED": "true",
+		"FRONIUS_AUTH_PASSWORD":        "super-secret-password",
+		"FRONIUS_SOLAR_API_HEADERS":    "Authorization=Bearer secret-token",
+		"FRONIUS_SURPLUS_ON_WATTS":     "300",
+		"FRONIUS_SURPLUS_OFF_WATTS":    "0",
+		"FRONIUS_SURPLUS_ON_SOC":       "0",
+		"FRONIUS_SURPLUS_OFF_SOC":      "0",
+	}
+	cfg, err := Parse(nil, mapLookup(env), &bytes.Buffer{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	byName := make(map[string]Setting)
+	for _, s := range cfg.Settings() {
+		byName[s.Name] = s
+	}
+
+	if s := byName["surplus.on-watts"]; !s.Custom || s.Value != "300" || s.Default != "400" {
+		t.Errorf("surplus.on-watts = %+v, want Custom=true Value=300 Default=400", s)
+	}
+	if s := byName["surplus.min-on"]; s.Custom || s.Value != "10m0s" {
+		t.Errorf("surplus.min-on = %+v, want Custom=false Value=10m0s", s)
+	}
+	if s := byName["internal-api.auth-password"]; !s.Custom || s.Value != "(set)" {
+		t.Errorf("internal-api.auth-password = %+v, want Custom=true Value=(set)", s)
+	}
+
+	formatted := cfg.FormatSettings()
+	if strings.Contains(formatted, "super-secret-password") || strings.Contains(formatted, "secret-token") {
+		t.Fatalf("FormatSettings leaked secrets:\n%s", formatted)
+	}
+	if !strings.Contains(formatted, "* surplus.on-watts") || !strings.Contains(formatted, "(default: 400)") {
+		t.Errorf("expected custom marker and default for surplus.on-watts in:\n%s", formatted)
+	}
+	if strings.Contains(formatted, "* surplus.min-on") {
+		t.Errorf("did not expect custom marker for default surplus.min-on in:\n%s", formatted)
 	}
 }

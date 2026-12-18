@@ -45,16 +45,8 @@ func main() {
 		"version", version,
 		"commit", commit,
 		"date", date,
-		"listen_addr", cfg.ListenAddr,
-		"metrics_path", cfg.MetricsPath,
-		"modbus_enabled", cfg.Modbus.Enabled,
-		"modbus_addr", cfg.Modbus.Addr,
-		"solar_api_enabled", cfg.SolarAPI.Enabled,
-		"solar_api_url", cfg.SolarAPI.BaseURL,
-		"internal_api_enabled", cfg.InternalAPI.Enabled,
-		"internal_api_auth_enabled", cfg.InternalAPI.AuthPassword != "",
-		"surplus_path", cfg.Surplus.Path,
 	)
+	logConfiguration(logger, cfg)
 
 	var mc *modbusclient.Client
 	if cfg.Modbus.Enabled {
@@ -206,6 +198,29 @@ func main() {
 			logger.Error("Graceful shutdown error", "err", err)
 		}
 	}
+}
+
+func logConfiguration(logger *slog.Logger, cfg config.Config) {
+	if cfg.LogFormat == "json" {
+		type jsonSetting struct {
+			Value   string `json:"value"`
+			Default string `json:"default,omitempty"`
+			Custom  bool   `json:"custom"`
+		}
+		all := make(map[string]jsonSetting)
+		custom := make(map[string]jsonSetting)
+		for _, s := range cfg.Settings() {
+			entry := jsonSetting{Value: s.Value, Custom: s.Custom}
+			if s.Custom {
+				entry.Default = s.Default
+				custom[s.Name] = entry
+			}
+			all[s.Name] = entry
+		}
+		logger.Info("Effective configuration", "custom", custom, "settings", all)
+		return
+	}
+	fmt.Fprint(os.Stderr, cfg.FormatSettings())
 }
 
 func newLogger(levelStr, format string) *slog.Logger {
