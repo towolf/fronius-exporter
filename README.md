@@ -4,6 +4,8 @@ A Prometheus exporter written in Go for **Fronius Symo GEN24 Plus** hybrid inver
 
 It combines **Modbus TCP (SunSpec)** and the official **Fronius Solar API v1** concurrently on each scrape so you get fast, complete electrical telemetry without missing battery BMS or site-level energy flow metrics—and without duplicate Prometheus time series.
 
+![Fronius GEN24 & BYD HVS+ Grafana Dashboard](dashboards/screenshot.png)
+
 ## Why Both Modbus TCP and Solar API v1?
 
 On a Fronius Symo GEN24 10 Plus + BYD HVS+, neither interface exposes everything on its own:
