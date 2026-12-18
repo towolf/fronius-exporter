@@ -77,16 +77,24 @@ type ExtendedStatusModel struct {
 	ReactivePowerAvail   *float64
 	ActivePowerAvail     *float64
 	ActiveControlFlags   *uint32
+	TimeSource           string   // TmSrc (e.g., "RTC")
+	TimestampUnix        *int64   // Tms converted from 2000-01-01 UTC epoch to Unix epoch seconds
 	InsulationResistance *float64 // Ohms
 }
 
 // ControlsModel holds SunSpec Model 123 immediate inverter control state.
 type ControlsModel struct {
-	GridConnected     *uint16
-	ActivePowerLimPct *float64 // Normalized to 0..1 ratio
-	ActivePowerLimEna *uint16
-	OutPFSet          *float64
-	OutPFSetEna       *uint16
+	GridConnected           *uint16
+	ActivePowerLimPct       *float64 // Normalized to 0..1 ratio
+	ActivePowerLimRvrtSec   *uint16
+	ActivePowerLimEna       *uint16
+	OutPFSet                *float64 // cos(phi) in [-1, 1]
+	OutPFSetRvrtSec         *uint16
+	OutPFSetEna             *uint16
+	ReactivePowerLimPct     *float64 // VArMaxPct normalized to [-1, 1] ratio
+	ReactivePowerLimRvrtSec *uint16
+	ReactivePowerLimMod     *uint16
+	ReactivePowerLimEna     *uint16
 }
 
 // StorageModel holds SunSpec Model 124 basic storage control & status (e.g., BYD HVS+).
@@ -103,6 +111,7 @@ type StorageModel struct {
 	ChargeStatus        *uint16  // 1=Off,2=Empty,3=Discharging,4=Charging,5=Full,6=Holding,7=Testing
 	DischargeRateRatio  *float64 // fraction of WChaMax (can be negative on Fronius for forced charge)
 	ChargeRateRatio     *float64 // fraction of WChaMax
+	RateRevertSec       *uint16  // InOutWRte_RvrtTms (0=no timeout)
 	GridChargingEnabled *uint16  // ChaGriSet: 0=PV only, 1=Grid allowed
 }
 
@@ -260,7 +269,7 @@ func ParseInverterFloatModel(regs []uint16) (*InverterModel, error) {
 		Frequency:       sunSpecFloat32(regs, 24),
 		PowerApparent:   sunSpecFloat32(regs, 26),
 		PowerReactive:   sunSpecFloat32(regs, 28),
-		PowerFactor:     normalizePowerFactor(sunSpecFloat32(regs, 30)),
+		PowerFactor:     percentToRatio(sunSpecFloat32(regs, 30)),
 		EnergyTotalWh:   sunSpecFloat32(regs, 32),
 		DCCurrent:       sunSpecFloat32(regs, 34),
 		DCVoltage:       sunSpecFloat32(regs, 36),
@@ -377,6 +386,8 @@ func ParseExtendedStatusModel(regs []uint16) (*ExtendedStatusModel, error) {
 		ReactivePowerAvail:   sunSpecInt16Scaled(regs, 29, varSF, varSFOK),
 		ActivePowerAvail:     sunSpecUint16Scaled(regs, 31, wSF, wSFOK),
 		ActiveControlFlags:   sunSpecBitfield32(regs, 35),
+		TimeSource:           sunSpecString(regs[37:41]),
+		TimestampUnix:        sunSpecTimestampUnix(regs, 41),
 		InsulationResistance: sunSpecUint16Scaled(regs, 44, risSF, risSFOK),
 	}, nil
 }
@@ -388,13 +399,20 @@ func ParseControlsModel(regs []uint16) (*ControlsModel, error) {
 	}
 	limSF, limSFOK := sunSpecSF(regs, 23)
 	pfSF, pfSFOK := sunSpecSF(regs, 24)
+	varSF, varSFOK := sunSpecSF(regs, 25)
 
 	return &ControlsModel{
-		GridConnected:     sunSpecEnum16(regs, 4),
-		ActivePowerLimPct: percentToRatio(sunSpecUint16Scaled(regs, 5, limSF, limSFOK)),
-		ActivePowerLimEna: sunSpecEnum16(regs, 9),
-		OutPFSet:          normalizePowerFactor(sunSpecInt16Scaled(regs, 10, pfSF, pfSFOK)),
-		OutPFSetEna:       sunSpecEnum16(regs, 14),
+		GridConnected:           sunSpecEnum16(regs, 4),
+		ActivePowerLimPct:       percentToRatio(sunSpecUint16Scaled(regs, 5, limSF, limSFOK)),
+		ActivePowerLimRvrtSec:   sunSpecEnum16(regs, 7),
+		ActivePowerLimEna:       sunSpecEnum16(regs, 9),
+		OutPFSet:                sunSpecInt16Scaled(regs, 10, pfSF, pfSFOK),
+		OutPFSetRvrtSec:         sunSpecEnum16(regs, 12),
+		OutPFSetEna:             sunSpecEnum16(regs, 14),
+		ReactivePowerLimPct:     percentToRatio(sunSpecInt16Scaled(regs, 16, varSF, varSFOK)),
+		ReactivePowerLimRvrtSec: sunSpecEnum16(regs, 19),
+		ReactivePowerLimMod:     sunSpecEnum16(regs, 21),
+		ReactivePowerLimEna:     sunSpecEnum16(regs, 22),
 	}, nil
 }
 
@@ -425,6 +443,7 @@ func ParseStorageModel(regs []uint16) (*StorageModel, error) {
 		ChargeStatus:        sunSpecEnum16(regs, 11),
 		DischargeRateRatio:  percentToRatio(sunSpecInt16Scaled(regs, 12, inOutSF, inOutSFOK)),
 		ChargeRateRatio:     percentToRatio(sunSpecInt16Scaled(regs, 13, inOutSF, inOutSFOK)),
+		RateRevertSec:       sunSpecEnum16(regs, 15),
 		GridChargingEnabled: sunSpecEnum16(regs, 17),
 	}, nil
 }

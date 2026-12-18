@@ -2729,7 +2729,7 @@
         "y": 34
       },
       "id": 99,
-      "title": "Battery — BYD HVS+",
+      "title": "Battery \u2014 BYD HVS+",
       "type": "row"
     },
     {
@@ -2972,7 +2972,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "fronius_storage_capacity_maximum_watthours / 1000",
+          "expr": "(fronius_storage_capacity_maximum_watthours or fronius_storage_rated_energy_watthours) / 1000",
           "legendFormat": "Capacity",
           "refId": "A"
         }
@@ -5383,6 +5383,40 @@
                 ]
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reactive Ctl"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "color": "green",
+                        "text": "Off"
+                      },
+                      "1": {
+                        "color": "orange",
+                        "text": "Fixed PF"
+                      },
+                      "2": {
+                        "color": "orange",
+                        "text": "Fixed VAr"
+                      },
+                      "3": {
+                        "color": "orange",
+                        "text": "PF+VAr"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
           }
         ]
       },
@@ -5442,6 +5476,15 @@
           "expr": "fronius_firmware_update_running",
           "legendFormat": "FW Update",
           "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(fronius_inverter_power_factor_setpoint_enabled > bool 0) * 1 + (fronius_inverter_reactive_power_limit_enabled > bool 0) * 2",
+          "legendFormat": "Reactive Ctl",
+          "refId": "D"
         }
       ],
       "title": "Control & Firmware",
@@ -6466,7 +6509,7 @@
             "axisBorderShow": false,
             "axisCenteredZero": true,
             "axisColorMode": "text",
-            "axisLabel": "ΔV (Inverter − Meter)",
+            "axisLabel": "\u0394V (Inverter \u2212 Meter)",
             "axisPlacement": "auto",
             "barAlignment": 0,
             "barWidthFactor": 0.6,
@@ -6542,11 +6585,11 @@
             "uid": "${datasource}"
           },
           "expr": "fronius_inverter_voltage_ac_volts - on(phase) group_left fronius_meter_voltage_ac_volts",
-          "legendFormat": "ΔV {{phase}}",
+          "legendFormat": "\u0394V {{phase}}",
           "refId": "A"
         }
       ],
-      "title": "Inverter-to-Meter Voltage Drop (ΔV per Phase)",
+      "title": "Inverter-to-Meter Voltage Drop (\u0394V per Phase)",
       "type": "timeseries"
     },
     {
@@ -6979,7 +7022,7 @@
           "refId": "B"
         }
       ],
-      "title": "Inverter DC→AC Efficiency & Heat Loss",
+      "title": "Inverter DC\u2192AC Efficiency & Heat Loss",
       "type": "timeseries"
     },
     {
@@ -7085,7 +7128,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of MΩ.",
+      "description": "DC insulation resistance to ground. Healthy PV strings typically read tens to hundreds of M\u03a9.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -7936,6 +7979,251 @@
             }
           ],
           "title": "Scrape Errors (24h)",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Absolute clock offset between the GEN24 internal RTC (SunSpec Model 122 Tms) and Prometheus server time. Healthy NTP sync stays under a few seconds.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 5
+                  },
+                  {
+                    "color": "red",
+                    "value": 60
+                  }
+                ]
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 3,
+            "w": 5,
+            "x": 0,
+            "y": 123
+          },
+          "id": 104,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "percentChangeColorMode": "standard",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showPercentChange": false,
+            "textMode": "value",
+            "wideLayout": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "abs(fronius_inverter_rtc_timestamp_seconds - time())",
+              "legendFormat": "RTC Drift",
+              "refId": "A"
+            }
+          ],
+          "title": "Inverter RTC Clock Drift",
+          "type": "stat"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "SunSpec Model 123 inverter control setpoints (Conn, OutPFSet, VArMaxPct) and Model 124 storage rate fallback timer (InOutWRte_RvrtTms).",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "text",
+                    "value": null
+                  }
+                ]
+              },
+              "unit": "none"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Grid Feed"
+                },
+                "properties": [
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "color": "orange",
+                            "text": "Standby"
+                          },
+                          "1": {
+                            "color": "green",
+                            "text": "Connected"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "PF Setpoint"
+                },
+                "properties": [
+                  {
+                    "id": "decimals",
+                    "value": 2
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "VAr Limit"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "percentunit"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Bat Revert"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "s"
+                  },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "0": {
+                            "color": "text",
+                            "text": "Off"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 3,
+            "w": 5,
+            "x": 0,
+            "y": 126
+          },
+          "id": 105,
+          "options": {
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "auto",
+            "orientation": "horizontal",
+            "percentChangeColorMode": "standard",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showPercentChange": false,
+            "text": {
+              "titleSize": 14,
+              "valueSize": 16
+            },
+            "textMode": "value_and_name",
+            "wideLayout": true
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_grid_connect_control",
+              "legendFormat": "Grid Feed",
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_power_factor_setpoint",
+              "legendFormat": "PF Setpoint",
+              "refId": "B"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_inverter_reactive_power_limit_ratio",
+              "legendFormat": "VAr Limit",
+              "refId": "C"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "expr": "fronius_storage_rate_revert_seconds",
+              "legendFormat": "Bat Revert",
+              "refId": "D"
+            }
+          ],
+          "title": "Modbus Control State",
           "type": "stat"
         }
       ],

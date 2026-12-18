@@ -15,6 +15,9 @@ const (
 
 	maxSunSpecModels = 64
 	maxAddressSpan   = 4096
+
+	// sunSpecEpochUnix is 2000-01-01T00:00:00Z in Unix epoch seconds (SunSpec Tms epoch).
+	sunSpecEpochUnix int64 = 946684800
 )
 
 // ErrModelMapChanged indicates that a cached SunSpec model header no longer matches
@@ -240,7 +243,9 @@ func sunSpecAcc32Scaled(regs []uint16, off int, sf int, sfOK bool) *float64 {
 		return nil
 	}
 	raw, ok := sunSpecUint32(regs, off)
-	if !ok {
+	// Per SunSpec specification (and Fronius GEN24 Modbus manual), 0 is the
+	// "Not Implemented" sentinel for acc32 accumulators.
+	if !ok || raw == 0 {
 		return nil
 	}
 	v := float64(raw) * math.Pow10(sf)
@@ -257,11 +262,22 @@ func sunSpecAcc64(regs []uint16, off int) *float64 {
 	binary.BigEndian.PutUint16(buf[4:6], regs[off+2])
 	binary.BigEndian.PutUint16(buf[6:8], regs[off+3])
 	raw := binary.BigEndian.Uint64(buf[:])
-	if raw == 0xFFFFFFFFFFFFFFFF {
+	// Per SunSpec specification (and Fronius GEN24 Modbus manual), 0 is the
+	// "Not Implemented" sentinel for acc64 accumulators (also guard 0xFFFFFFFFFFFFFFFF).
+	if raw == 0 || raw == 0xFFFFFFFFFFFFFFFF {
 		return nil
 	}
 	v := float64(raw)
 	return &v
+}
+
+func sunSpecTimestampUnix(regs []uint16, off int) *int64 {
+	tms, ok := sunSpecUint32(regs, off)
+	if !ok || tms == 0 {
+		return nil
+	}
+	unix := int64(tms) + sunSpecEpochUnix
+	return &unix
 }
 
 // normalizePowerFactor converts percentage power factors (e.g., 99.5 -> 0.995) to a [-1, 1] ratio.

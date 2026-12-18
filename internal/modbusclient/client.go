@@ -12,7 +12,7 @@ import (
 	"github.com/simonvetter/modbus"
 )
 
-const maxRegistersPerRead = 100
+const maxRegistersPerRead = 124
 
 // Options configures a Fronius Modbus TCP SunSpec client.
 type Options struct {
@@ -65,7 +65,8 @@ func New(opts Options) (*Client, error) {
 		tcpClient: mc,
 		models:    make(map[uint8][]ModelBlock),
 	}
-	c.reader = &tcpRegisterReader{client: c}
+	r := &tcpRegisterReader{client: c}
+	c.reader = r
 	return c, nil
 }
 
@@ -103,6 +104,11 @@ func (c *Client) Scrape(ctx context.Context) *Snapshot {
 
 	snap := &Snapshot{
 		MeterErrors: make(map[uint8]error),
+	}
+
+	if tr, ok := c.reader.(*tcpRegisterReader); ok {
+		tr.ctx = ctx
+		defer func() { tr.ctx = nil }()
 	}
 
 	if err := ctx.Err(); err != nil {
@@ -153,16 +159,17 @@ func (c *Client) getOrDiscoverModelsLocked(unitID uint8) ([]ModelBlock, error) {
 }
 
 func (c *Client) scrapeInverterLocked(ctx context.Context, unitID uint8) (*InverterData, error) {
-	data, err := c.readInverterOnceLocked(ctx, unitID)
+	_, wasCached := c.models[unitID]
+	data, err := c.readInverterOnceLocked(ctx, unitID, wasCached)
 	if errors.Is(err, ErrModelMapChanged) {
-		c.logger.Info("SunSpec model map changed, re-discovering", "unit_id", unitID)
+		c.logger.Info("SunSpec model map changed, re-discovering", "unit_id", unitID, "err", err)
 		delete(c.models, unitID)
-		return c.readInverterOnceLocked(ctx, unitID)
+		return c.readInverterOnceLocked(ctx, unitID, false)
 	}
 	return data, err
 }
 
-func (c *Client) readInverterOnceLocked(ctx context.Context, unitID uint8) (*InverterData, error) {
+func (c *Client) readInverterOnceLocked(ctx context.Context, unitID uint8, cached bool) (*InverterData, error) {
 	blocks, err := c.getOrDiscoverModelsLocked(unitID)
 	if err != nil {
 		return nil, err
@@ -180,6 +187,11 @@ func (c *Client) readInverterOnceLocked(ctx context.Context, unitID uint8) (*Inv
 		if err != nil {
 			if errors.Is(err, ErrModelMapChanged) {
 				return nil, err
+			}
+			// A cached block returning Illegal Data Address indicates the register map
+			// shrank or shifted (e.g. float <-> int+SF mode switch or removed optional model).
+			if cached && errors.Is(err, modbus.ErrIllegalDataAddress) {
+				return nil, fmt.Errorf("%w: %w", ErrModelMapChanged, err)
 			}
 			// Model 1 and main Inverter model failures are fatal for this scrape;
 			// optional extension models log a warning and continue.
@@ -220,16 +232,17 @@ func (c *Client) readInverterOnceLocked(ctx context.Context, unitID uint8) (*Inv
 }
 
 func (c *Client) scrapeMeterLocked(ctx context.Context, unitID uint8) (*MeterData, error) {
-	data, err := c.readMeterOnceLocked(ctx, unitID)
+	_, wasCached := c.models[unitID]
+	data, err := c.readMeterOnceLocked(ctx, unitID, wasCached)
 	if errors.Is(err, ErrModelMapChanged) {
-		c.logger.Info("SunSpec meter model map changed, re-discovering", "unit_id", unitID)
+		c.logger.Info("SunSpec meter model map changed, re-discovering", "unit_id", unitID, "err", err)
 		delete(c.models, unitID)
-		return c.readMeterOnceLocked(ctx, unitID)
+		return c.readMeterOnceLocked(ctx, unitID, false)
 	}
 	return data, err
 }
 
-func (c *Client) readMeterOnceLocked(ctx context.Context, unitID uint8) (*MeterData, error) {
+func (c *Client) readMeterOnceLocked(ctx context.Context, unitID uint8, cached bool) (*MeterData, error) {
 	blocks, err := c.getOrDiscoverModelsLocked(unitID)
 	if err != nil {
 		return nil, err
@@ -245,6 +258,9 @@ func (c *Client) readMeterOnceLocked(ctx context.Context, unitID uint8) (*MeterD
 		}
 		regs, err := ReadModelBlock(c.reader, unitID, b)
 		if err != nil {
+			if cached && errors.Is(err, modbus.ErrIllegalDataAddress) {
+				return nil, fmt.Errorf("%w: %w", ErrModelMapChanged, err)
+			}
 			return nil, err
 		}
 		switch b.ID {
@@ -288,6 +304,7 @@ func isSupportedMeterModel(id uint16) bool {
 // Callers must hold client.mu.
 type tcpRegisterReader struct {
 	client *Client
+	ctx    context.Context
 }
 
 func (r *tcpRegisterReader) ReadHoldingRegisters(unitID uint8, addr uint16, quantity uint16) ([]uint16, error) {
@@ -298,6 +315,11 @@ func (r *tcpRegisterReader) ReadHoldingRegisters(unitID uint8, addr uint16, quan
 	remaining := quantity
 	cur := addr
 	for remaining > 0 {
+		if r.ctx != nil {
+			if err := r.ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		chunk := remaining
 		if chunk > maxRegistersPerRead {
 			chunk = maxRegistersPerRead
@@ -315,6 +337,11 @@ func (r *tcpRegisterReader) ReadHoldingRegisters(unitID uint8, addr uint16, quan
 
 func (r *tcpRegisterReader) readChunkWithRetry(unitID uint8, addr uint16, quantity uint16) ([]uint16, error) {
 	for attempt := 0; attempt < 2; attempt++ {
+		if r.ctx != nil {
+			if err := r.ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		if err := r.ensureConnected(); err != nil {
 			return nil, err
 		}

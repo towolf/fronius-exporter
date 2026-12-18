@@ -30,8 +30,9 @@ func (c *Collector) emitModbusInverter(
 	}
 
 	// Prefer 64-bit Model 122 ActWh > Solar API float64 TOTAL_ENERGY > Model 113 float32 WH.
+	// Guard against 0 (SunSpec acc64 "Not Implemented" sentinel) so fallbacks still apply.
 	if ext := inv.ExtendedStatus; ext != nil {
-		if ext.ActiveEnergyWh != nil && *ext.ActiveEnergyWh >= 0 {
+		if ext.ActiveEnergyWh != nil && *ext.ActiveEnergyWh > 0 {
 			c.emitCounter(ch, c.invEnergyTotal, ext.ActiveEnergyWh, invID)
 			state.invEnergyEmitted[invID] = true
 		}
@@ -39,6 +40,7 @@ func (c *Collector) emitModbusInverter(
 		emitUint16(ch, c.invConnectionStatus, ext.StorConn, invID, "storage")
 		emitUint16(ch, c.invConnectionStatus, ext.ECPConn, invID, "grid")
 		emitUint32(ch, c.invActiveControl, ext.ActiveControlFlags, invID)
+		emitInt64(ch, c.invRTCTimestamp, ext.TimestampUnix, invID)
 		if ext.InsulationResistance != nil {
 			emitGauge(ch, c.invInsulationResistance, ext.InsulationResistance, invID)
 			state.invIsoEmitted[invID] = true
@@ -101,14 +103,23 @@ func (c *Collector) emitModbusInverter(
 	}
 
 	if np := inv.Nameplate; np != nil {
+		emitUint16(ch, c.invDERType, np.DERType, invID)
 		emitGauge(ch, c.invRatedPowerActive, np.MaxActiveW, invID)
 		emitGauge(ch, c.invRatedPowerApparent, np.MaxApparentVA, invID)
 		emitGauge(ch, c.invRatedCurrent, np.MaxCurrentA, invID)
+		emitGauge(ch, c.storRatedEnergy, np.StorageEnergyWh, "0")
+		emitGauge(ch, c.storRatedChargePower, np.MaxChargeW, "0")
+		emitGauge(ch, c.storRatedDischargePower, np.MaxDischargeW, "0")
 	}
 
 	if ctrl := inv.Controls; ctrl != nil {
+		emitUint16(ch, c.invGridConnectControl, ctrl.GridConnected, invID)
 		emitGauge(ch, c.invActivePowerLimit, ctrl.ActivePowerLimPct, invID)
 		emitUint16(ch, c.invActivePowerLimitEna, ctrl.ActivePowerLimEna, invID)
+		emitGauge(ch, c.invPowerFactorSet, ctrl.OutPFSet, invID)
+		emitUint16(ch, c.invPowerFactorSetEna, ctrl.OutPFSetEna, invID)
+		emitGauge(ch, c.invReactivePowerLimit, ctrl.ReactivePowerLimPct, invID)
+		emitUint16(ch, c.invReactivePowerLimEna, ctrl.ReactivePowerLimEna, invID)
 	}
 
 	// Model 160: Multiple MPPT + Battery Charge/Discharge DC channels.
@@ -144,6 +155,7 @@ func (c *Collector) emitModbusInverter(
 		emitGauge(ch, c.storMaxChargePower, st.MaxChargePowerW, storID)
 		emitGauge(ch, c.storChargeRateLimit, st.ChargeRateRatio, storID)
 		emitGauge(ch, c.storDischargeRateLimit, st.DischargeRateRatio, storID)
+		emitUint16(ch, c.storRateRevertSec, st.RateRevertSec, storID)
 		emitUint16(ch, c.storControlMode, st.ControlMode, storID)
 		emitUint16(ch, c.storGridChargingEna, st.GridChargingEnabled, storID)
 

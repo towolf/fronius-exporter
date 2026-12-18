@@ -150,6 +150,12 @@ func buildGen24FloatInverter(baseAddr uint16) *memDevice {
 	m120[6] = sfReg(0)
 	m120[12] = 160
 	m120[13] = sfReg(-1) // 16.0 A
+	m120[19] = 10225     // WHRtg = 10225 Wh
+	m120[20] = sfReg(0)
+	m120[23] = 10225     // MaxChaRte = 10225 W
+	m120[24] = sfReg(0)
+	m120[25] = 10225     // MaxDisChaRte = 10225 W
+	m120[26] = sfReg(0)
 	appendBlock(m120)
 
 	// Model 122: Extended Status (L=44)
@@ -162,10 +168,12 @@ func buildGen24FloatInverter(baseAddr uint16) *memDevice {
 	m122[3] = 7                // StorConn
 	m122[4] = 1                // ECPConn: connected
 	putUint64(m122, 5, 12345678) // ActWh exact 64-bit counter
-	putUint64(m122, 9, 0xFFFFFFFFFFFFFFFF)
-	putUint32(m122, 35, 0)     // StActCtl
-	m122[44] = 12500           // Ris = 12.5 MOhm
-	m122[45] = sfReg(3)        // * 10^3 = 12,500,000 Ohms
+	putUint64(m122, 9, 0)        // ActVAh unimplemented (acc64 sentinel = 0)
+	putUint32(m122, 35, 0)       // StActCtl
+	putString(m122, 37, 4, "RTC")
+	putUint32(m122, 41, 850905627) // Tms = 2026-12-18T10:40:27Z
+	m122[44] = 12500             // Ris = 12.5 MOhm
+	m122[45] = sfReg(3)          // * 10^3 = 12,500,000 Ohms
 	appendBlock(m122)
 
 	// Model 123: Controls (L=24)
@@ -174,12 +182,20 @@ func buildGen24FloatInverter(baseAddr uint16) *memDevice {
 	for i := 2; i < len(m123); i++ {
 		m123[i] = 0xFFFF
 	}
-	m123[4] = 1         // Conn
+	m123[4] = 1         // Conn = connected
 	m123[5] = 10000     // WMaxLimPct = 100.00%
+	m123[7] = 0         // WMaxLimPct_RvrtTms
 	m123[9] = 0         // WMaxLim_Ena = disabled
+	m123[10] = 1000     // OutPFSet = 1.000
+	m123[12] = 0        // OutPFSet_RvrtTms
+	m123[14] = 0        // OutPFSet_Ena = disabled
+	m123[16] = 100      // VArMaxPct = 100%
+	m123[19] = 0        // VArPct_RvrtTms
+	m123[21] = 2        // VArPct_Mod = 2 (% of VArMax)
+	m123[22] = 0        // VArPct_Ena = disabled
 	m123[23] = sfReg(-2)
-	m123[24] = 0x8000   // OutPFSet_SF unimplemented
-	m123[25] = 0x8000
+	m123[24] = sfReg(-3) // OutPFSet_SF
+	m123[25] = sfReg(0)  // VArPct_SF
 	appendBlock(m123)
 
 	// Model 124: Basic Storage Control (L=24)
@@ -197,6 +213,9 @@ func buildGen24FloatInverter(baseAddr uint16) *memDevice {
 	m124[11] = 4             // ChaSt = 4 (Charging)
 	m124[12] = 10000         // OutWRte = 100.00%
 	m124[13] = 10000         // InWRte = 100.00%
+	m124[14] = 0xFFFF        // InOutWRte_WinTms unimpl
+	m124[15] = 300           // InOutWRte_RvrtTms = 300s
+	m124[16] = 0xFFFF        // InOutWRte_RmpTms unimpl
 	m124[17] = 0             // ChaGriSet = 0 (PV only)
 	m124[18] = sfReg(0)      // WChaMax_SF
 	m124[19] = 0x8000        // WChaDisChaGra_SF
@@ -355,13 +374,31 @@ func TestScrapeGen24FloatAndMeter(t *testing.T) {
 	// Model 120 Nameplate
 	assertNear(t, "WRtg", snap.Inverter.Nameplate.MaxActiveW, 10000, 0.1)
 	assertNear(t, "ARtg", snap.Inverter.Nameplate.MaxCurrentA, 16.0, 0.01)
+	assertNear(t, "WHRtg", snap.Inverter.Nameplate.StorageEnergyWh, 10225, 0.1)
+	assertNear(t, "MaxChaRte", snap.Inverter.Nameplate.MaxChargeW, 10225, 0.1)
+	assertNear(t, "MaxDisChaRte", snap.Inverter.Nameplate.MaxDischargeW, 10225, 0.1)
 
 	// Model 122 Extended Status
 	assertNear(t, "ActWh", snap.Inverter.ExtendedStatus.ActiveEnergyWh, 12345678, 0.1)
+	if snap.Inverter.ExtendedStatus.ApparentEnergyVAh != nil {
+		t.Errorf("expected ActVAh=nil for acc64 sentinel 0, got %v", *snap.Inverter.ExtendedStatus.ApparentEnergyVAh)
+	}
+	if snap.Inverter.ExtendedStatus.TimeSource != "RTC" {
+		t.Errorf("TmSrc = %q, want RTC", snap.Inverter.ExtendedStatus.TimeSource)
+	}
+	wantUnix := int64(850905627) + sunSpecEpochUnix
+	if snap.Inverter.ExtendedStatus.TimestampUnix == nil || *snap.Inverter.ExtendedStatus.TimestampUnix != wantUnix {
+		t.Errorf("TimestampUnix = %v, want %d", snap.Inverter.ExtendedStatus.TimestampUnix, wantUnix)
+	}
 	assertNear(t, "Ris", snap.Inverter.ExtendedStatus.InsulationResistance, 12500000, 1.0)
 
 	// Model 123 Controls
 	assertNear(t, "WMaxLimPct", snap.Inverter.Controls.ActivePowerLimPct, 1.0, 0.001)
+	if snap.Inverter.Controls.GridConnected == nil || *snap.Inverter.Controls.GridConnected != 1 {
+		t.Errorf("Conn = %v, want 1", snap.Inverter.Controls.GridConnected)
+	}
+	assertNear(t, "OutPFSet", snap.Inverter.Controls.OutPFSet, 1.0, 0.001)
+	assertNear(t, "VArMaxPct", snap.Inverter.Controls.ReactivePowerLimPct, 1.0, 0.001)
 
 	// Model 124 Storage
 	st := snap.Inverter.Storage
@@ -376,6 +413,9 @@ func TestScrapeGen24FloatAndMeter(t *testing.T) {
 	}
 	if st.ChargeStatus == nil || *st.ChargeStatus != 4 {
 		t.Errorf("ChaSt = %v, want 4", st.ChargeStatus)
+	}
+	if st.RateRevertSec == nil || *st.RateRevertSec != 300 {
+		t.Errorf("InOutWRte_RvrtTms = %v, want 300", st.RateRevertSec)
 	}
 
 	// Model 160 MPPT (4 channels: PV1, PV2, Battery Charge, Battery Discharge)
@@ -516,6 +556,77 @@ func TestParseIntSFModelsAndMapRediscovery(t *testing.T) {
 		t.Errorf("expected re-discovered Model 113, got %d", snap2.Inverter.Inverter.ModelID)
 	}
 	assertNear(t, "113 W after rediscovery", snap2.Inverter.Inverter.PowerActive, 4285.5, 0.1)
+
+	// Now hot-swap BOTH inverter and meter from longer Float maps back to shorter Int+SF maps!
+	// For the Smart Meter (Model 213=126 regs -> Model 203=107 regs), reading the cached 126-reg
+	// span triggers ErrIllegalDataAddress; verify cache self-heals and re-discovers cleanly.
+	reader.units[200] = buildSmartMeterFloat(40000)
+	snap3 := c.Scrape(context.Background())
+	if len(snap3.Meters) != 1 || snap3.Meters[0].Meter.ModelID != 213 {
+		t.Fatalf("expected meter re-discovery to Model 213, got %+v (errs=%v)", snap3.Meters, snap3.MeterErrors)
+	}
+
+	reader.units[1] = invDev
+	reader.units[200] = meterDev
+	snap4 := c.Scrape(context.Background())
+	if snap4.InverterErr != nil {
+		t.Fatalf("re-discovery from Float to shorter Int+SF inverter failed: %v", snap4.InverterErr)
+	}
+	if snap4.Inverter.Inverter.ModelID != 103 {
+		t.Errorf("expected inverter Model 103 after shrink, got %d", snap4.Inverter.Inverter.ModelID)
+	}
+	if len(snap4.Meters) != 1 || snap4.Meters[0].Meter.ModelID != 203 {
+		t.Fatalf("re-discovery from Float (126 regs) to shorter Int+SF (107 regs) meter failed: meters=%+v errs=%v",
+			snap4.Meters, snap4.MeterErrors)
+	}
+	assertNear(t, "203 W after shrink rediscovery", snap4.Meters[0].Meter.PowerActiveTotal, -540, 0.1)
+}
+
+func TestSunSpecProtocolEdgeCases(t *testing.T) {
+	// 1. Model 113 float PF is always percent (-100..100), so small values like 0.5% must become 0.005 (no 100x jump).
+	m113 := make([]uint16, 62)
+	m113[0], m113[1] = 113, 60
+	for off := 2; off < 48; off += 2 {
+		putFloat32(m113, off, float32(math.NaN()))
+	}
+	putFloat32(m113, 30, -0.5) // -0.5% -> -0.005
+	inv, err := ParseInverterFloatModel(m113)
+	if err != nil {
+		t.Fatalf("ParseInverterFloatModel: %v", err)
+	}
+	assertNear(t, "Model 113 small PF", inv.PowerFactor, -0.005, 1e-6)
+
+	// 2. Model 213 float meter PF is cos(phi) in [-1, 1], so 0.013 must remain 0.013.
+	m213 := make([]uint16, 126)
+	m213[0], m213[1] = 213, 124
+	for off := 2; off < 124; off += 2 {
+		putFloat32(m213, off, float32(math.NaN()))
+	}
+	putFloat32(m213, 52, 0.013)
+	meter, err := ParseMeterFloatModel(m213)
+	if err != nil {
+		t.Fatalf("ParseMeterFloatModel: %v", err)
+	}
+	assertNear(t, "Model 213 small cos(phi) PF", meter.PowerFactorTotal, 0.013, 1e-6)
+
+	// 3. acc32 / acc64 sentinel 0 must parse as nil (unimplemented per SunSpec & Fronius spec).
+	m203 := make([]uint16, 107)
+	m203[0], m203[1] = 203, 105
+	for i := 2; i < len(m203); i++ {
+		m203[i] = 0x8000
+	}
+	putUint32(m203, 38, 50000) // TotWhExp implemented
+	putUint32(m203, 40, 0)     // TotWhExpPhA unimplemented (acc32=0)
+	putUint32(m203, 46, 12000) // TotWhImp implemented
+	m203[54] = sfReg(0)        // TotWh_SF valid
+	m203Parsed, err := ParseMeterIntModel(m203)
+	if err != nil {
+		t.Fatalf("ParseMeterIntModel: %v", err)
+	}
+	assertNear(t, "203 TotWhExp", m203Parsed.EnergyExportWh, 50000, 0.1)
+	if m203Parsed.EnergyExportWhL1 != nil {
+		t.Errorf("expected unimplemented acc32 TotWhExpPhA=nil, got %v", *m203Parsed.EnergyExportWhL1)
+	}
 }
 
 // mockModbusHandler implements simonvetter/modbus.RequestHandler for real TCP socket tests.

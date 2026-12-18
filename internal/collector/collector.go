@@ -103,14 +103,21 @@ type Collector struct {
 	invOperatingState       *prometheus.Desc
 	invVendorState          *prometheus.Desc
 	invEvents               *prometheus.Desc
+	invDERType              *prometheus.Desc
 	invRatedPowerActive     *prometheus.Desc
 	invRatedPowerApparent   *prometheus.Desc
 	invRatedCurrent         *prometheus.Desc
 	invInsulationResistance *prometheus.Desc
+	invRTCTimestamp         *prometheus.Desc
 	invConnectionStatus     *prometheus.Desc
 	invActiveControl        *prometheus.Desc
+	invGridConnectControl   *prometheus.Desc
 	invActivePowerLimit     *prometheus.Desc
 	invActivePowerLimitEna  *prometheus.Desc
+	invPowerFactorSet       *prometheus.Desc
+	invPowerFactorSetEna    *prometheus.Desc
+	invReactivePowerLimit   *prometheus.Desc
+	invReactivePowerLimEna  *prometheus.Desc
 	invStatusCode           *prometheus.Desc
 	invErrorCode            *prometheus.Desc
 	invBatteryModeInfo      *prometheus.Desc
@@ -143,8 +150,12 @@ type Collector struct {
 	storChargeStatus           *prometheus.Desc
 	storMinReserveRatio        *prometheus.Desc
 	storMaxChargePower         *prometheus.Desc
+	storRatedEnergy            *prometheus.Desc
+	storRatedChargePower       *prometheus.Desc
+	storRatedDischargePower    *prometheus.Desc
 	storChargeRateLimit        *prometheus.Desc
 	storDischargeRateLimit     *prometheus.Desc
+	storRateRevertSec          *prometheus.Desc
 	storControlMode            *prometheus.Desc
 	storGridChargingEna        *prometheus.Desc
 	storVoltageDC              *prometheus.Desc
@@ -468,6 +479,13 @@ func emitUint16(ch chan<- prometheus.Metric, desc *prometheus.Desc, val *uint16,
 }
 
 func emitUint32(ch chan<- prometheus.Metric, desc *prometheus.Desc, val *uint32, labels ...string) {
+	if val == nil {
+		return
+	}
+	ch <- prometheus.MustNewConstMetric(desc, prometheus.GaugeValue, float64(*val), labels...)
+}
+
+func emitInt64(ch chan<- prometheus.Metric, desc *prometheus.Desc, val *int64, labels ...string) {
 	if val == nil {
 		return
 	}

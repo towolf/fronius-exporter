@@ -19,6 +19,7 @@ import (
 func ptrF(v float64) *float64 { return &v }
 func ptrU16(v uint16) *uint16 { return &v }
 func ptrU32(v uint32) *uint32 { return &v }
+func ptrI64(v int64) *int64   { return &v }
 func ptrB(v bool) *bool       { return &v }
 
 type fakeModbus struct {
@@ -83,9 +84,13 @@ func sampleModbusSnapshot() *modbusclient.Snapshot {
 				Event1:        ptrU32(0),
 			},
 			Nameplate: &modbusclient.NameplateModel{
-				MaxActiveW:    ptrF(10000),
-				MaxApparentVA: ptrF(10000),
-				MaxCurrentA:   ptrF(16.0),
+				DERType:         ptrU16(82),
+				MaxActiveW:      ptrF(10000),
+				MaxApparentVA:   ptrF(10000),
+				MaxCurrentA:     ptrF(16.0),
+				StorageEnergyWh: ptrF(10225),
+				MaxChargeW:      ptrF(10225),
+				MaxDischargeW:   ptrF(10225),
 			},
 			ExtendedStatus: &modbusclient.ExtendedStatusModel{
 				PVConn:               ptrU16(7),
@@ -93,11 +98,18 @@ func sampleModbusSnapshot() *modbusclient.Snapshot {
 				ECPConn:              ptrU16(1),
 				ActiveEnergyWh:       ptrF(12345678), // Exact 64-bit Wh
 				ActiveControlFlags:   ptrU32(0),
+				TimeSource:           "RTC",
+				TimestampUnix:        ptrI64(1797590427),
 				InsulationResistance: ptrF(12500000),
 			},
 			Controls: &modbusclient.ControlsModel{
-				ActivePowerLimPct: ptrF(1.0),
-				ActivePowerLimEna: ptrU16(0),
+				GridConnected:       ptrU16(1),
+				ActivePowerLimPct:   ptrF(1.0),
+				ActivePowerLimEna:   ptrU16(0),
+				OutPFSet:            ptrF(1.0),
+				OutPFSetEna:         ptrU16(0),
+				ReactivePowerLimPct: ptrF(1.0),
+				ReactivePowerLimEna: ptrU16(0),
 			},
 			Storage: &modbusclient.StorageModel{
 				MaxChargePowerW:     ptrF(10240),
@@ -106,6 +118,7 @@ func sampleModbusSnapshot() *modbusclient.Snapshot {
 				ChargeStatus:        ptrU16(4),
 				ChargeRateRatio:     ptrF(1.0),
 				DischargeRateRatio:  ptrF(1.0),
+				RateRevertSec:       ptrU16(0),
 				ControlMode:         ptrU16(0),
 				GridChargingEnabled: ptrU16(0),
 			},
@@ -1080,5 +1093,56 @@ func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
 	}
 	if st2.LoadPowerWatts == nil || *st2.LoadPowerWatts != 3035.0 {
 		t.Errorf("Modbus-only LoadPowerWatts = %v, want 3035.0", st2.LoadPowerWatts)
+	}
+}
+
+func TestModbusExtendedMetricsAndZeroActWhFallback(t *testing.T) {
+	mb := &fakeModbus{snap: sampleModbusSnapshot()}
+	// Simulate unimplemented Model 122 ActWh returning 0: must fall back to Solar API TOTAL_ENERGY!
+	mb.snap.Inverter.ExtendedStatus.ActiveEnergyWh = ptrF(0)
+	sol := &fakeSolar{snap: sampleSolarSnapshot()}
+
+	col := New(Options{
+		Modbus:         mb,
+		SolarAPI:       sol,
+		EnableSolarAPI: true,
+	})
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(col)
+
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatalf("Gather failed: %v", err)
+	}
+
+	if v, ok := findMetricValue(t, families, "fronius_inverter_energy_watthours_total", map[string]string{"inverter": "1"}); !ok || v != 12345678.5 {
+		t.Errorf("ActWh=0 fallback inverter_energy_watthours_total = %v (ok=%v), want 12345678.5", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_rtc_timestamp_seconds", map[string]string{"inverter": "1"}); !ok || v != 1797590427 {
+		t.Errorf("fronius_inverter_rtc_timestamp_seconds = %v (ok=%v), want 1797590427", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_der_type", map[string]string{"inverter": "1"}); !ok || v != 82 {
+		t.Errorf("fronius_inverter_der_type = %v (ok=%v), want 82", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_rated_energy_watthours", map[string]string{"storage": "0"}); !ok || v != 10225 {
+		t.Errorf("fronius_storage_rated_energy_watthours = %v (ok=%v), want 10225", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_rated_charge_power_watts", map[string]string{"storage": "0"}); !ok || v != 10225 {
+		t.Errorf("fronius_storage_rated_charge_power_watts = %v (ok=%v), want 10225", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_rated_discharge_power_watts", map[string]string{"storage": "0"}); !ok || v != 10225 {
+		t.Errorf("fronius_storage_rated_discharge_power_watts = %v (ok=%v), want 10225", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_grid_connect_control", map[string]string{"inverter": "1"}); !ok || v != 1 {
+		t.Errorf("fronius_inverter_grid_connect_control = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_power_factor_setpoint", map[string]string{"inverter": "1"}); !ok || v != 1.0 {
+		t.Errorf("fronius_inverter_power_factor_setpoint = %v (ok=%v), want 1.0", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_inverter_reactive_power_limit_ratio", map[string]string{"inverter": "1"}); !ok || v != 1.0 {
+		t.Errorf("fronius_inverter_reactive_power_limit_ratio = %v (ok=%v), want 1.0", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_storage_rate_revert_seconds", map[string]string{"storage": "0"}); !ok || v != 0 {
+		t.Errorf("fronius_storage_rate_revert_seconds = %v (ok=%v), want 0", v, ok)
 	}
 }
