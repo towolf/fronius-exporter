@@ -8079,7 +8079,7 @@
                 "type": "prometheus",
                 "uid": "${datasource}"
               },
-              "expr": "abs(fronius_inverter_rtc_timestamp_seconds - time())",
+              "expr": "abs(fronius_inverter_rtc_timestamp_seconds - timestamp(fronius_inverter_rtc_timestamp_seconds))",
               "legendFormat": "RTC Drift",
               "refId": "A"
             }
