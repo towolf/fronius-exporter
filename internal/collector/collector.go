@@ -101,17 +101,12 @@ type Collector struct {
 	invDCPower              *prometheus.Desc
 	invTemperature          *prometheus.Desc
 	invOperatingState       *prometheus.Desc
-	invVendorState          *prometheus.Desc
-	invEvents               *prometheus.Desc
 	invEventFlagActive      *prometheus.Desc
-	invDERType              *prometheus.Desc
 	invRatedPowerActive     *prometheus.Desc
 	invRatedPowerApparent   *prometheus.Desc
 	invRatedCurrent         *prometheus.Desc
 	invInsulationResistance *prometheus.Desc
 	invRTCTimestamp         *prometheus.Desc
-	invConnectionStatus     *prometheus.Desc
-	invActiveControl        *prometheus.Desc
 	invGridConnectControl   *prometheus.Desc
 	invActivePowerLimit     *prometheus.Desc
 	invActivePowerLimitEna  *prometheus.Desc
@@ -152,8 +147,6 @@ type Collector struct {
 	storMinReserveRatio        *prometheus.Desc
 	storMaxChargePower         *prometheus.Desc
 	storRatedEnergy            *prometheus.Desc
-	storRatedChargePower       *prometheus.Desc
-	storRatedDischargePower    *prometheus.Desc
 	storChargeRateLimit        *prometheus.Desc
 	storDischargeRateLimit     *prometheus.Desc
 	storRateRevertSec          *prometheus.Desc
@@ -215,7 +208,6 @@ type Collector struct {
 	meterEnergyImportApparent *prometheus.Desc
 	meterEnergyExportApparent *prometheus.Desc
 	meterEnergyReactive       *prometheus.Desc
-	meterEvents               *prometheus.Desc
 	meterEventFlagActive      *prometheus.Desc
 
 	// Ohmpilot metrics

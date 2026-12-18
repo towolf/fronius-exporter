@@ -36,10 +36,6 @@ func (c *Collector) emitModbusInverter(
 			c.emitCounter(ch, c.invEnergyTotal, ext.ActiveEnergyWh, invID)
 			state.invEnergyEmitted[invID] = true
 		}
-		emitUint16(ch, c.invConnectionStatus, ext.PVConn, invID, "pv")
-		emitUint16(ch, c.invConnectionStatus, ext.StorConn, invID, "storage")
-		emitUint16(ch, c.invConnectionStatus, ext.ECPConn, invID, "grid")
-		emitUint32(ch, c.invActiveControl, ext.ActiveControlFlags, invID)
 		emitInt64(ch, c.invRTCTimestamp, ext.TimestampUnix, invID)
 		if ext.InsulationResistance != nil {
 			emitGauge(ch, c.invInsulationResistance, ext.InsulationResistance, invID)
@@ -93,7 +89,6 @@ func (c *Collector) emitModbusInverter(
 		emitGauge(ch, c.invTemperature, m.TempOther, invID, "other")
 
 		emitUint16(ch, c.invOperatingState, m.State, invID)
-		emitUint16(ch, c.invVendorState, m.VendorState, invID)
 		c.emitInverterEventRegister(ch, invID, "evt1", m.Event1)
 		c.emitInverterEventRegister(ch, invID, "evt2", m.Event2)
 		c.emitInverterEventRegister(ch, invID, "vendor1", m.VendorEvt1)
@@ -103,13 +98,10 @@ func (c *Collector) emitModbusInverter(
 	}
 
 	if np := inv.Nameplate; np != nil {
-		emitUint16(ch, c.invDERType, np.DERType, invID)
 		emitGauge(ch, c.invRatedPowerActive, np.MaxActiveW, invID)
 		emitGauge(ch, c.invRatedPowerApparent, np.MaxApparentVA, invID)
 		emitGauge(ch, c.invRatedCurrent, np.MaxCurrentA, invID)
 		emitGauge(ch, c.storRatedEnergy, np.StorageEnergyWh, "0")
-		emitGauge(ch, c.storRatedChargePower, np.MaxChargeW, "0")
-		emitGauge(ch, c.storRatedDischargePower, np.MaxDischargeW, "0")
 	}
 
 	if ctrl := inv.Controls; ctrl != nil {
@@ -241,7 +233,6 @@ func (c *Collector) emitModbusMeter(ch chan<- prometheus.Metric, md *modbusclien
 	c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveExpQ3, meterID, "export_q3")
 	c.emitCounter(ch, c.meterEnergyReactive, m.EnergyReactiveExpQ4, meterID, "export_q4")
 
-	emitUint32(ch, c.meterEvents, m.Events, meterID)
 	if m.Events != nil && *m.Events != 0 {
 		for _, flag := range modbusclient.DecodeMeterEvents(*m.Events) {
 			ch <- prometheus.MustNewConstMetric(c.meterEventFlagActive, prometheus.GaugeValue, 1, meterID, flag)
@@ -250,11 +241,7 @@ func (c *Collector) emitModbusMeter(ch chan<- prometheus.Metric, md *modbusclien
 }
 
 func (c *Collector) emitInverterEventRegister(ch chan<- prometheus.Metric, invID, register string, mask *uint32) {
-	if mask == nil {
-		return
-	}
-	emitUint32(ch, c.invEvents, mask, invID, register)
-	if *mask == 0 {
+	if mask == nil || *mask == 0 {
 		return
 	}
 	for _, flag := range modbusclient.DecodeInverterEvents(register, *mask) {

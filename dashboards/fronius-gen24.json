@@ -5048,7 +5048,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "((sum(fronius_inverter_events_bitmask) or vector(0)) + (sum(fronius_meter_events_bitmask) or vector(0))) > bool 0",
+          "expr": "((count(fronius_inverter_event_flag_active) or vector(0)) + (count(fronius_meter_event_flag_active) or vector(0))) > bool 0",
           "legendFormat": "Modbus Flags",
           "refId": "D"
         }

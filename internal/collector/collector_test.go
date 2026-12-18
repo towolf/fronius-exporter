@@ -1121,17 +1121,8 @@ func TestModbusExtendedMetricsAndZeroActWhFallback(t *testing.T) {
 	if v, ok := findMetricValue(t, families, "fronius_inverter_rtc_timestamp_seconds", map[string]string{"inverter": "1"}); !ok || v != 1797590427 {
 		t.Errorf("fronius_inverter_rtc_timestamp_seconds = %v (ok=%v), want 1797590427", v, ok)
 	}
-	if v, ok := findMetricValue(t, families, "fronius_inverter_der_type", map[string]string{"inverter": "1"}); !ok || v != 82 {
-		t.Errorf("fronius_inverter_der_type = %v (ok=%v), want 82", v, ok)
-	}
 	if v, ok := findMetricValue(t, families, "fronius_storage_rated_energy_watthours", map[string]string{"storage": "0"}); !ok || v != 10225 {
 		t.Errorf("fronius_storage_rated_energy_watthours = %v (ok=%v), want 10225", v, ok)
-	}
-	if v, ok := findMetricValue(t, families, "fronius_storage_rated_charge_power_watts", map[string]string{"storage": "0"}); !ok || v != 10225 {
-		t.Errorf("fronius_storage_rated_charge_power_watts = %v (ok=%v), want 10225", v, ok)
-	}
-	if v, ok := findMetricValue(t, families, "fronius_storage_rated_discharge_power_watts", map[string]string{"storage": "0"}); !ok || v != 10225 {
-		t.Errorf("fronius_storage_rated_discharge_power_watts = %v (ok=%v), want 10225", v, ok)
 	}
 	if v, ok := findMetricValue(t, families, "fronius_inverter_grid_connect_control", map[string]string{"inverter": "1"}); !ok || v != 1 {
 		t.Errorf("fronius_inverter_grid_connect_control = %v (ok=%v), want 1", v, ok)
