@@ -213,4 +213,4 @@ Example systemd unit and Prometheus scrape config are in [`deploy/fronius-export
 
 ## Note
 
-This exporter was close to one-shotted with Gemini, with a couple of small follow-up refinements verified against a live Fronius Symo GEN24 10.0 Plus SC (firmware `1.42.9-1`) and BYD HVS+ stack.
+This exporter was built with Gemini and verified against a live Fronius Symo GEN24 10.0 Plus SC (firmware `1.42.10-1`) and BYD HVS+ stack.
