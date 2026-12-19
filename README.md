@@ -145,6 +145,103 @@ For smart plugs (such as an ESPHome-flashed **Nous A1T** driving a dehumidifier)
 - **Sustained surplus & spike rejection**: activates only when the battery is not actively discharging (`<= 50 W`) and either `grid_export >= --surplus.on-watts` (with net PV surplus `>= --surplus.on-watts`) or `battery_soc >= --surplus.on-soc` with net PV excess (`-grid_power - battery_power`) `>= --surplus.on-watts` and no grid import—and those conditions persist continuously for at least `--surplus.on-delay` (default `3m`). Deactivation similarly requires `--surplus.off-delay` (default `1m`) of sustained deficit/import after `--surplus.min-on`, alongside `--surplus.min-off` compressor hold timers.
 - **Fail-safe**: immediately turns OFF (bypassing `min-on` and `off-delay`) if the inverter enters off-grid emergency `backup_mode`, and returns HTTP `503` with `"surplus": false, "stale": true` if inverter telemetry is unavailable or stale.
 
+### Surplus State Machine & Settings
+
+```mermaid
+flowchart TD
+    IN["<b>Telemetry Snapshot</b><br/>surplus_watts = -grid_power - battery_power<br/>Reuses cache if age ≤ <b>--surplus.max-age</b> (60s)<br/>else triggers a single on-demand scrape"]
+
+    SAFE{"<b>Fail-Safe?</b>"}
+
+    FAIL(["<b>Immediate OFF (Fail-Safe)</b><br/>Bypasses min-on &amp; off-delay<br/>stale_data (HTTP 503) / backup_mode"])
+
+    STATE{"<b>Current<br/>State?</b>"}
+
+    IN --> SAFE
+    SAFE -->|"age &gt; max-age or backup_mode"| FAIL
+    SAFE -->|"Fresh &amp; grid-tied"| STATE
+
+    subgraph TURN_ON ["When Currently OFF  (OFF → ON)"]
+        direction TB
+        ON_COND["<b>Turn-ON Conditions</b><br/>Battery not discharging (≤ 50 W) AND either:<br/>• Grid export ≥ <b>--surplus.on-watts</b> (400 W)<br/>  &amp; surplus ≥ <b>--surplus.on-watts</b> (400 W)<br/>• SoC ≥ <b>--surplus.on-soc</b> (90%, &gt;100 disables)<br/>  &amp; surplus ≥ <b>--surplus.on-watts</b> (400 W)<br/>  &amp; grid import ≤ 50 W"]
+        ON_TIMERS["<b>OFF → ON Timers</b><br/>• <b>--surplus.min-off</b> (5m) since last OFF<br/>• Conditions held ≥ <b>--surplus.on-delay</b> (3m)"]
+        STAY_OFF(["<b>Stay OFF</b><br/>insufficient_surplus<br/>min_off_hold / on_delay"])
+        GO_ON(["<b>Switch ON</b>  (surplus = true)<br/>grid_export / pv_surplus_high_soc<br/>Starts min-on timer"])
+
+        ON_COND -->|"No (resets on-delay)"| STAY_OFF
+        ON_COND -->|"Yes"| ON_TIMERS
+        ON_TIMERS -->|"Waiting"| STAY_OFF
+        ON_TIMERS -->|"Both elapsed"| GO_ON
+    end
+
+    subgraph TURN_OFF ["When Currently ON  (ON → OFF)"]
+        direction TB
+        OFF_COND["<b>Turn-OFF Conditions</b> (any triggers)<br/>• Grid import &gt; <b>--surplus.off-import-watts</b> (100 W)<br/>• Net surplus &lt; <b>--surplus.off-watts</b> (-100 W)<br/>• SoC &lt; <b>--surplus.off-soc</b> (80%) &amp; not exporting"]
+        OFF_TIMERS["<b>ON → OFF Timers</b><br/>• <b>--surplus.min-on</b> (10m) since last ON<br/>• Condition held ≥ <b>--surplus.off-delay</b> (1m)"]
+        STAY_ON(["<b>Stay ON</b><br/>active source / hysteresis_hold<br/>min_on_hold / off_delay"])
+        GO_OFF(["<b>Switch OFF</b>  (surplus = false)<br/>grid_import / deficit / low_battery_soc<br/>Starts min-off timer"])
+
+        OFF_COND -->|"No (resets off-delay)"| STAY_ON
+        OFF_COND -->|"Yes"| OFF_TIMERS
+        OFF_TIMERS -->|"Waiting"| STAY_ON
+        OFF_TIMERS -->|"Both elapsed"| GO_OFF
+    end
+
+    STATE -->|"OFF"| ON_COND
+    STATE -->|"ON"| OFF_COND
+
+    classDef inputBox fill:#1e3a5f,stroke:#60a5fa,stroke-width:2px,color:#eff6ff
+    classDef failSafe fill:#991b1b,stroke:#f87171,stroke-width:2px,color:#fef2f2
+    classDef onState fill:#15803d,stroke:#4ade80,stroke-width:2px,color:#f0fdf4
+    classDef stayOn fill:#14532d,stroke:#4ade80,stroke-width:1.5px,color:#dcfce7
+    classDef offState fill:#334155,stroke:#94a3b8,stroke-width:2px,color:#f8fafc
+    classDef stayOff fill:#1e293b,stroke:#94a3b8,stroke-width:1.5px,color:#e2e8f0
+
+    class IN inputBox
+    class FAIL failSafe
+    class GO_ON onState
+    class STAY_ON stayOn
+    class GO_OFF offState
+    class STAY_OFF stayOff
+
+    style TURN_ON fill:none,stroke:#22c55e,stroke-width:2px,stroke-dasharray:5 5
+    style TURN_OFF fill:none,stroke:#f59e0b,stroke-width:2px,stroke-dasharray:5 5
+```
+
+### Example Timer Timeline (Spikes, Clouds & Hold Timers)
+
+```mermaid
+gantt
+    title Example Timer Timeline (Defaults — on-delay 3m / min-on 10m / off-delay 1m / min-off 5m)
+    dateFormat HH:mm:ss
+    axisFormat %Mm
+    todayMarker off
+
+    section PV & Grid Events
+    Brief spike ≥ 400 W (1m — ignored)           :done, e1, 00:00:00, 00:01:00
+    Sustained surplus ≥ 400 W                    :e2, 00:02:00, 00:08:00
+    Cloud dip / deficit (2m during min-on)       :crit, e3, 00:08:00, 00:10:00
+    Surplus resumes                              :e4, 00:10:00, 00:16:00
+    Brief load blip (30s import over 100 W)      :crit, e5, 00:16:00, 00:16:30
+    Sustained deficit (import over 100 W)        :crit, e6, 00:18:00, 00:20:00
+    Sun returns ≥ 400 W (during min-off)         :e7, 00:20:00, 00:26:00
+
+    section Active Timers
+    on-delay resets (under 3m)                   :done, t1, 00:00:00, 00:01:00
+    on-delay (3m) — satisfied                    :active, t2, 00:02:00, 00:05:00
+    min-on hold (10m) — overrides cloud dip      :active, t3, 00:05:00, 00:15:00
+    off-delay resets (under 1m)                  :done, t4, 00:16:00, 00:16:30
+    off-delay (1m) — satisfied                   :crit, t5, 00:18:00, 00:19:00
+    min-off hold (5m) — blocks early restart     :done, t6, 00:19:00, 00:24:00
+    on-delay (3m) — overlaps min-off             :active, t7, 00:20:00, 00:23:00
+
+    section Surplus Output
+    OFF (insufficient_surplus / on_delay)        :done, s1, 00:00:00, 00:05:00
+    ON (rides through cloud dip & 30s blip)      :active, s2, 00:05:00, 00:19:00
+    OFF (min_off_hold until 24m)                 :done, s3, 00:19:00, 00:24:00
+    ON (min-off & on-delay both elapsed)         :active, s4, 00:24:00, 00:26:00
+```
+
 Example response (`HTTP 200 OK`):
 
 ```json
