@@ -49,6 +49,10 @@ func New(opts Options) *Collector {
 	c.scrapeErrors = reg("scrape_errors_total", "[exporter] Total number of scrape errors by source and component.", "source", "component")
 	c.surplusAvailable = reg("surplus_available", "[exporter] Whether computed PV surplus energy is currently available for controllable loads (1=available, 0=unavailable).")
 	c.surplusPowerWatts = reg("surplus_power_watts", "[exporter] Computed net PV surplus power available after household load in Watts (positive = surplus to grid/battery, negative = deficit).")
+	c.surplusHoldState = reg("surplus_hold_state", "[exporter] Current PV surplus minimum hold timer state (0=none, 1=min_on, 2=min_off).")
+	c.surplusDelayState = reg("surplus_delay_state", "[exporter] Current PV surplus sustain delay timer state (0=none, 1=on_delay, 2=off_delay).")
+	c.surplusHoldRemaining = reg("surplus_hold_remaining_seconds", "[exporter] Remaining PV surplus minimum hold duration (min-on or min-off) in seconds (0 when inactive).")
+	c.surplusDelayRemaining = reg("surplus_delay_remaining_seconds", "[exporter] Remaining PV surplus sustain delay duration (on-delay or off-delay) in seconds (0 when inactive).")
 
 	// Site power flow
 	c.siteInfo = reg("site_info", "[solar_api] Site operating mode and meter location metadata.", "mode", "meter_location")

@@ -62,11 +62,15 @@ type Collector struct {
 	descs []*prometheus.Desc
 
 	// Exporter health & scrape metrics
-	up                *prometheus.Desc
-	scrapeDuration    *prometheus.Desc
-	scrapeErrors      *prometheus.Desc
-	surplusAvailable  *prometheus.Desc
-	surplusPowerWatts *prometheus.Desc
+	up                    *prometheus.Desc
+	scrapeDuration        *prometheus.Desc
+	scrapeErrors          *prometheus.Desc
+	surplusAvailable      *prometheus.Desc
+	surplusPowerWatts     *prometheus.Desc
+	surplusHoldState      *prometheus.Desc
+	surplusDelayState     *prometheus.Desc
+	surplusHoldRemaining  *prometheus.Desc
+	surplusDelayRemaining *prometheus.Desc
 
 	// Site power flow (Solar API)
 	siteInfo             *prometheus.Desc
@@ -400,6 +404,10 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 			avail := st.Surplus
 			emitBool(ch, c.surplusAvailable, &avail)
 			emitGauge(ch, c.surplusPowerWatts, st.SurplusWatts)
+			ch <- prometheus.MustNewConstMetric(c.surplusHoldState, prometheus.GaugeValue, float64(st.HoldState()))
+			ch <- prometheus.MustNewConstMetric(c.surplusDelayState, prometheus.GaugeValue, float64(st.DelayState()))
+			ch <- prometheus.MustNewConstMetric(c.surplusHoldRemaining, prometheus.GaugeValue, float64(st.HoldRemainingSeconds))
+			ch <- prometheus.MustNewConstMetric(c.surplusDelayRemaining, prometheus.GaugeValue, float64(st.DelayRemainingSeconds))
 		}
 	}
 

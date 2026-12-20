@@ -84,6 +84,20 @@ func (t Telemetry) Valid() bool {
 	return isFinitePtr(t.GridPowerW)
 }
 
+// Hold timer state codes for Prometheus metrics and dashboards.
+const (
+	HoldNone   = 0
+	HoldMinOn  = 1
+	HoldMinOff = 2
+)
+
+// Sustain delay timer state codes for Prometheus metrics and dashboards.
+const (
+	DelayNone = 0
+	DelayOn   = 1
+	DelayOff  = 2
+)
+
 // Status is the JSON-serializable response returned by the /surplus HTTP endpoint.
 type Status struct {
 	Surplus                  bool       `json:"surplus"`
@@ -103,6 +117,30 @@ type Status struct {
 	HoldRemainingSeconds     int        `json:"hold_remaining_seconds"`
 	DelayRemainingSeconds    int        `json:"delay_remaining_seconds"`
 	UpdatedAt                *time.Time `json:"updated_at,omitempty"`
+}
+
+// HoldState reports the active minimum hold timer state:
+// HoldNone (0), HoldMinOn (1), or HoldMinOff (2).
+func (s Status) HoldState() int {
+	if s.Stale || s.HoldRemainingSeconds <= 0 {
+		return HoldNone
+	}
+	if s.Surplus {
+		return HoldMinOn
+	}
+	return HoldMinOff
+}
+
+// DelayState reports the active sustain delay timer state:
+// DelayNone (0), DelayOn (1), or DelayOff (2).
+func (s Status) DelayState() int {
+	if s.Stale || s.DelayRemainingSeconds <= 0 {
+		return DelayNone
+	}
+	if s.Surplus {
+		return DelayOff
+	}
+	return DelayOn
 }
 
 // Evaluator maintains stateful hysteresis, sustain/debounce delays, and minimum on/off hold timers for PV surplus.

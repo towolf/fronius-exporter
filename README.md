@@ -139,7 +139,13 @@ increase(fronius_meter_energy_export_watthours_total{meter="0"}[24h]) / 1000
 
 ## PV Surplus Endpoint (`/surplus`)
 
-For smart plugs (such as an ESPHome-flashed **Nous A1T** driving a dehumidifier), the exporter serves a lightweight JSON endpoint at `GET /surplus` and exposes `fronius_surplus_available` and `fronius_surplus_power_watts` as Prometheus metrics.
+For smart plugs (such as an ESPHome-flashed **Nous A1T** driving a dehumidifier), the exporter serves a lightweight JSON endpoint at `GET /surplus` and exposes Prometheus metrics for both the surplus state and active hold/delay timers:
+
+- `fronius_surplus_available` (`0` = OFF, `1` = ON)
+- `fronius_surplus_power_watts` (net PV surplus in Watts)
+- `fronius_surplus_hold_state` (`0` = none, `1` = `min_on`, `2` = `min_off`)
+- `fronius_surplus_delay_state` (`0` = none, `1` = `on_delay`, `2` = `off_delay`)
+- `fronius_surplus_hold_remaining_seconds` & `fronius_surplus_delay_remaining_seconds`
 
 - **Zero extra inverter load**: reuses the latest Prometheus scrape snapshot as long as it is younger than `--surplus.max-age` (default `60s`), falling back to a single serialized on-demand scrape if stale.
 - **Sustained surplus & spike rejection**: activates only when the battery is not actively discharging (`<= 50 W`) and either `grid_export >= --surplus.on-watts` (with net PV surplus `>= --surplus.on-watts`) or `battery_soc >= --surplus.on-soc` with net PV excess (`-grid_power - battery_power`) `>= --surplus.on-watts` and no grid import—and those conditions persist continuously for at least `--surplus.on-delay` (default `3m`). Deactivation similarly requires `--surplus.off-delay` (default `1m`) of sustained deficit/import after `--surplus.min-on`, alongside `--surplus.min-off` compressor hold timers.

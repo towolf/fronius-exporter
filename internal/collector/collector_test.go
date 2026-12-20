@@ -1047,6 +1047,18 @@ func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
 	if v, ok := findMetricValue(t, families, "fronius_surplus_power_watts", nil); !ok || v != 3148.5 {
 		t.Errorf("fronius_surplus_power_watts = %v (ok=%v), want 3148.5", v, ok)
 	}
+	if v, ok := findMetricValue(t, families, "fronius_surplus_hold_state", nil); !ok || v != surplus.HoldNone {
+		t.Errorf("fronius_surplus_hold_state on first scrape = %v (ok=%v), want %d", v, ok, surplus.HoldNone)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_surplus_delay_state", nil); !ok || v != surplus.DelayOn {
+		t.Errorf("fronius_surplus_delay_state on first scrape = %v (ok=%v), want %d", v, ok, surplus.DelayOn)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_surplus_hold_remaining_seconds", nil); !ok || v != 0 {
+		t.Errorf("fronius_surplus_hold_remaining_seconds on first scrape = %v (ok=%v), want 0", v, ok)
+	}
+	if v, ok := findMetricValue(t, families, "fronius_surplus_delay_remaining_seconds", nil); !ok || v <= 0 {
+		t.Errorf("fronius_surplus_delay_remaining_seconds on first scrape = %v (ok=%v), want >0", v, ok)
+	}
 
 	mbBefore, solBefore := mb.calls, sol.calls
 	st := col.SurplusStatus(context.Background())
@@ -1093,6 +1105,30 @@ func TestSurplusStatusCachingFallbackAndModbusOnly(t *testing.T) {
 	}
 	if st2.LoadPowerWatts == nil || *st2.LoadPowerWatts != 3035.0 {
 		t.Errorf("Modbus-only LoadPowerWatts = %v, want 3035.0", st2.LoadPowerWatts)
+	}
+
+	// 3. After switching ON, a grid import deficit during min_on emits both HoldMinOn (1) and DelayOff (2).
+	mbOnly.snap.Meters[0].Meter.PowerActiveTotal = ptrF(250.0)
+	regModbus := prometheus.NewRegistry()
+	regModbus.MustRegister(colModbusOnly)
+	fModbus, err := regModbus.Gather()
+	if err != nil {
+		t.Fatalf("Gather modbus-only failed: %v", err)
+	}
+	if v, ok := findMetricValue(t, fModbus, "fronius_surplus_available", nil); !ok || v != 1 {
+		t.Errorf("fronius_surplus_available during min_on = %v (ok=%v), want 1", v, ok)
+	}
+	if v, ok := findMetricValue(t, fModbus, "fronius_surplus_hold_state", nil); !ok || v != surplus.HoldMinOn {
+		t.Errorf("fronius_surplus_hold_state during min_on = %v (ok=%v), want %d", v, ok, surplus.HoldMinOn)
+	}
+	if v, ok := findMetricValue(t, fModbus, "fronius_surplus_delay_state", nil); !ok || v != surplus.DelayOff {
+		t.Errorf("fronius_surplus_delay_state during deficit = %v (ok=%v), want %d", v, ok, surplus.DelayOff)
+	}
+	if v, ok := findMetricValue(t, fModbus, "fronius_surplus_hold_remaining_seconds", nil); !ok || v <= 0 {
+		t.Errorf("fronius_surplus_hold_remaining_seconds = %v (ok=%v), want >0", v, ok)
+	}
+	if v, ok := findMetricValue(t, fModbus, "fronius_surplus_delay_remaining_seconds", nil); !ok || v <= 0 {
+		t.Errorf("fronius_surplus_delay_remaining_seconds = %v (ok=%v), want >0", v, ok)
 	}
 }
 

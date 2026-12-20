@@ -540,3 +540,88 @@ func TestHTTPHandler(t *testing.T) {
 		t.Errorf("decoded stale status = %+v, want OFF/stale", gotStale)
 	}
 }
+
+func TestHoldAndDelayStates(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.OnDelay = 3 * time.Minute
+	cfg.MinOn = 10 * time.Minute
+	cfg.OffDelay = 1 * time.Minute
+	cfg.MinOff = 5 * time.Minute
+	eval := NewEvaluator(cfg)
+
+	t0 := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
+
+	// No data (stale): HoldNone / DelayNone.
+	st := eval.Status(t0)
+	if st.HoldState() != HoldNone || st.DelayState() != DelayNone {
+		t.Fatalf("stale initial states = (%d,%d), want (%d,%d)", st.HoldState(), st.DelayState(), HoldNone, DelayNone)
+	}
+
+	// Below threshold -> OFF, neither hold nor delay.
+	st = eval.Update(Telemetry{GridPowerW: ptrF(-100)}, t0)
+	if st.HoldState() != HoldNone || st.DelayState() != DelayNone {
+		t.Fatalf("idle OFF states = (%d,%d), want (%d,%d)", st.HoldState(), st.DelayState(), HoldNone, DelayNone)
+	}
+
+	// Surplus appears -> OFF, DelayOn active, HoldNone.
+	now := t0.Add(30 * time.Second)
+	st = eval.Update(Telemetry{GridPowerW: ptrF(-600)}, now)
+	if st.Surplus || st.HoldState() != HoldNone || st.DelayState() != DelayOn || st.DelayRemainingSeconds != 180 {
+		t.Fatalf("on_delay start = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+
+	// Advance through OnDelay (3m) keeping samples fresh -> switches ON, starts HoldMinOn, DelayNone.
+	for i := 0; i < 6; i++ {
+		now = now.Add(30 * time.Second)
+		st = eval.Update(Telemetry{GridPowerW: ptrF(-600)}, now)
+	}
+	if !st.Surplus || st.HoldState() != HoldMinOn || st.DelayState() != DelayNone || st.HoldRemainingSeconds != 600 {
+		t.Fatalf("just turned ON = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+
+	// Cloud dip during MinOn -> BOTH HoldMinOn AND DelayOff active simultaneously!
+	now = now.Add(30 * time.Second)
+	st = eval.Update(Telemetry{GridPowerW: ptrF(250)}, now)
+	if !st.Surplus || st.HoldState() != HoldMinOn || st.DelayState() != DelayOff || st.HoldRemainingSeconds != 570 || st.DelayRemainingSeconds != 60 {
+		t.Fatalf("cloud dip during min_on = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+
+	// Sun returns before MinOn expires -> HoldMinOn continues, DelayNone.
+	now = now.Add(30 * time.Second)
+	st = eval.Update(Telemetry{GridPowerW: ptrF(-600)}, now)
+	if !st.Surplus || st.HoldState() != HoldMinOn || st.DelayState() != DelayNone {
+		t.Fatalf("sun returns during min_on = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+
+	// Wait past MinOn (remaining 9m) -> HoldNone, DelayNone.
+	for i := 0; i < 18; i++ {
+		now = now.Add(30 * time.Second)
+		st = eval.Update(Telemetry{GridPowerW: ptrF(-600)}, now)
+	}
+	if !st.Surplus || st.HoldState() != HoldNone || st.DelayState() != DelayNone {
+		t.Fatalf("after min_on = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+
+	// Sustained deficit starts DelayOff (1m).
+	now = now.Add(30 * time.Second)
+	st = eval.Update(Telemetry{GridPowerW: ptrF(250)}, now)
+	if !st.Surplus || st.HoldState() != HoldNone || st.DelayState() != DelayOff || st.DelayRemainingSeconds != 60 {
+		t.Fatalf("off_delay start = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+
+	// After OffDelay (1m) -> switches OFF, starts HoldMinOff (5m), DelayNone.
+	for i := 0; i < 2; i++ {
+		now = now.Add(30 * time.Second)
+		st = eval.Update(Telemetry{GridPowerW: ptrF(250)}, now)
+	}
+	if st.Surplus || st.HoldState() != HoldMinOff || st.DelayState() != DelayNone || st.HoldRemainingSeconds != 300 {
+		t.Fatalf("just turned OFF = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+
+	// Sun returns during MinOff -> BOTH HoldMinOff AND DelayOn active simultaneously!
+	now = now.Add(30 * time.Second)
+	st = eval.Update(Telemetry{GridPowerW: ptrF(-600)}, now)
+	if st.Surplus || st.HoldState() != HoldMinOff || st.DelayState() != DelayOn || st.HoldRemainingSeconds != 270 || st.DelayRemainingSeconds != 180 {
+		t.Fatalf("sun returns during min_off = %+v (hold=%d, delay=%d)", st, st.HoldState(), st.DelayState())
+	}
+}
